@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Mission Complete{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark" style="border-color:rgba(0,255,65,0.55);color:var(--matrix);">CA</span>
+    <span class="brand-title">CYBER ARENA</span>
+    <span class="pill pill-green">OBJECTIVE COMPLETE</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="/leaderboards" class="btn btn-sm btn-primary">View Leaderboards</a>
+    <span class="pill">{{ user.username }}</span>
+    <a href="/logout" class="btn btn-sm">Logout</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="card card-glow-green" style="text-align:center;padding:36px 24px;margin-top:20px;">
+    <div style="font-size:12px;letter-spacing:0.14em;color:var(--matrix);font-weight:800;margin-bottom:8px;">
+      OPERATION COMPLETE // {{ solved_count }}/{{ total_missions }} FLAGS CAPTURED
+    </div>
+    <h1 style="font-size:28px;color:#fff;margin-bottom:10px;">CONGRATULATIONS, {{ user.username }}!</h1>
+    <p class="muted" style="font-size:14px;color:#E2E8F0;max-width:620px;margin:0 auto 20px;">
+      You captured every active flag for <strong>{{ team.team_name }}</strong> ({{ team.scenario_name }}). Your WireGuard peer and AttackBox access have been locked for mission completion while your teammates continue their run.
+    </p>
+    <div class="kpi-grid" style="max-width:680px;margin:0 auto 22px;">
+      <div class="kpi-card card-glow-green">
+        <span class="kpi-label">Your Individual Score</span>
+        <span class="kpi-value" style="color:var(--matrix);">{{ my_score }} pts</span>
+      </div>
+      <div class="kpi-card card-glow-blue">
+        <span class="kpi-label">Squad Total Score</span>
+        <span class="kpi-value" style="color:var(--cyan);">{{ team_score }} pts</span>
+      </div>
+      <div class="kpi-card card-glow-purple">
+        <span class="kpi-label">Flags Solved</span>
+        <span class="kpi-value" style="color:#D5A6FF;">{{ solved_count }} / {{ total_missions }}</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:22px;">
+      <button type="button" class="btn btn-green" onclick="launchCelebration()">Replay Celebration &amp; Fireworks</button>
+      <a href="/leaderboards" class="btn btn-primary">Open Global Leaderboards</a>
+      <a href="/logout" class="btn">Logout</a>
+    </div>
+    {% if teammate_progress %}
+    <div style="max-width:680px;margin:0 auto;text-align:left;">
+      <div class="card-title" style="margin-bottom:8px;">Squad Teammate Progress</div>
+      <table>
+        <thead><tr><th>Operator</th><th>Score</th><th>Flags</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for tp in teammate_progress %}
+          <tr>
+            <td><strong>{{ tp.username }}</strong></td>
+            <td class="mono" style="color:var(--matrix);">{{ tp.score }} pts</td>
+            <td class="mono">{{ tp.flags_solved }}/{{ tp.total_missions }}</td>
+            <td>{% if tp.completed %}<span class="pill pill-green">FINISHED</span>{% else %}<span class="pill">IN PROGRESS</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  setTimeout(launchCelebration, 350);
+</script>
+{% endblock %}

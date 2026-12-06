@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CYBER ARENA — Final Match Report</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; color: #111827; max-width: 1000px; margin: 24px auto; padding: 0 20px; }
+    h1, h2 { border-bottom: 2px solid #1E293B; padding-bottom: 6px; margin-top: 24px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+    th, td { border: 1px solid #CBD5E1; padding: 8px 10px; text-align: left; }
+    th { background: #F1F5F9; }
+    .meta { background: #F8FAFC; border: 1px solid #CBD5E1; padding: 12px; border-radius: 8px; font-size: 13px; }
+    .print-bar { margin-bottom: 16px; display: flex; gap: 10px; }
+    @media print { .print-bar { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button onclick="window.print()" style="padding:8px 16px;cursor:pointer;font-weight:700;">🖨️ Print / Save as PDF</button>
+    <a href="/doctor/export-report?fmt=md" style="padding:8px 16px;border:1px solid #333;text-decoration:none;color:#111;">⬇️ Download Markdown (.md)</a>
+    <a href="/doctor" style="padding:8px 16px;color:#0284C7;">← Back to Observatory</a>
+  </div>
+
+  <h1>CYBER ARENA — Graduation Project Final Match Report</h1>
+  <div class="meta">
+    <strong>Match:</strong> {{ match.name }} |
+    <strong>State:</strong> {{ match.state }} |
+    <strong>Rounds Completed:</strong> {{ match.current_round }} |
+    <strong>Generated (UTC):</strong> {{ generated_at }}
+  </div>
+
+  <h2>1. Global Leaderboard (All Parallel Scenarios)</h2>
+  <table>
+    <thead><tr><th>Rank</th><th>Team</th><th>Side</th><th>Scenario</th><th>Total Score</th><th>Flags Captured</th><th>Vulns Patched</th></tr></thead>
+    <tbody>
+      {% for t in leaderboard %}
+      <tr>
+        <td>{{ loop.index }}</td><td><strong>{{ t.name }}</strong></td><td>{{ t.side|upper }}</td>
+        <td>{{ t.scenario_name or '-' }}</td><td><strong>{{ t.score }}</strong></td><td>{{ t.flags_captured }}</td><td>{{ t.vulns_patched }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>2. Vulnerability Remediation Matrix (MITRE ATT&amp;CK / SOC Containment)</h2>
+  <table>
+    <thead><tr><th>Scenario</th><th>Vulnerability</th><th>MITRE ID</th><th>Status</th><th>Remediation Points</th><th>Evidence</th></tr></thead>
+    <tbody>
+      {% for p in patches %}
+      <tr>
+        <td>{{ p.scenario_name }}</td><td>{{ p.vuln_name }}</td><td><code>{{ p.mitre_id }}</code></td>
+        <td><strong>{{ p.status }}</strong></td><td>+{{ p.points_awarded }}</td><td>{{ p.evidence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>3. Auditable Score Ledger (Last 100 Entries)</h2>
+  <table>
+    <thead><tr><th>Time (UTC)</th><th>Team</th><th>Event Type</th><th>Delta</th><th>Evidence</th></tr></thead>
+    <tbody>
+      {% for l in ledger %}
+      <tr>
+        <td>{{ l.created_at }}</td><td>{{ l.team_name }}</td><td><code>{{ l.event_type }}</code></td>
+        <td><strong>{{ '+' if l.points_delta >= 0 else '' }}{{ l.points_delta }}</strong></td><td>{{ l.evidence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>4. Chronological Incident &amp; Activity Timeline</h2>
+  <ul>
+    {% for e in events %}
+      <li><code>{{ e.created_at }}</code> — <strong>[{{ e.event_type }}]</strong> {{ e.actor }} ({{ e.team_name }}): {{ e.description }} <em>{{ e.framework_tag }}</em></li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

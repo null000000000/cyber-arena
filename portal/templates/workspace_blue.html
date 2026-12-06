@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Blue Team SOC Command Center{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark" style="border-color:rgba(0,212,255,0.55);color:var(--cyan);">CA</span>
+    <span class="brand-title">CYBER ARENA</span>
+    <span class="pill pill-blue">{{ team.scenario_name }} · {{ team.team_name }}</span>
+    <span class="pill pill-green"><span class="live-dot"></span> {{ match.state }} · R#{{ match.current_round }}</span>
+    <span class="pill pill-amber">NEXT CHECK: <span id="cd">{{ match.countdown_seconds }}s</span></span>
+    <span class="pill pill-blue">ELAPSED: <span id="sw">00:00</span></span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    {% if pending_requests %}<span class="pill pill-purple">REQUESTS ({{ pending_requests|length }})</span>{% endif %}
+    <a href="/leaderboards" class="btn btn-sm btn-primary">Live Leaderboards</a>
+    <span class="pill">{{ user.username }}</span>
+    <a href="/logout" class="btn btn-sm">Logout</a>
+  </div>
+</div>
+
+<div class="container">
+  {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+  {% if msg %}<div class="alert alert-ok">{{ msg }}</div>{% endif %}
+
+  {% if mission_completed %}
+  <div class="card card-glow-green" style="background:linear-gradient(135deg,rgba(0,212,255,0.12),rgba(16,185,129,0.12));border:1px solid rgba(0,212,255,0.60);text-align:center;padding:22px;margin-bottom:18px;">
+    <div style="font-size:12px;letter-spacing:0.14em;color:var(--cyan);font-weight:800;margin-bottom:6px;">SOC DEFENSE COMPLETE // ENTERPRISE PROTECTED</div>
+    <h2 style="margin:0 0 8px 0;font-size:24px;color:var(--text);">CONGRATULATIONS, {{ team.team_name }}!</h2>
+    <p class="muted" style="font-size:13.5px;color:var(--text);margin:0 0 12px 0;">Your SOC unit detected, contained, and verified the enterprise breach with <strong style="color:var(--matrix);">{{ team_score }} pts</strong>!</p>
+    <button type="button" class="btn btn-sm btn-primary" onclick="launchCelebration()">Replay Party Horn &amp; Confetti</button>
+  </div>
+  {% endif %}
+
+  <!-- HERO KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi-card card-glow-blue">
+      <span class="kpi-label">SOC Defense Unit</span>
+      <span class="kpi-value" style="color:var(--cyan);">{{ team.team_name }}</span>
+      <span class="kpi-sub">{{ team.scenario_name }} · {{ team_member_count }}/{{ max_members }} Analysts</span>
+    </div>
+    <div class="kpi-card card-glow-green">
+      <span class="kpi-label">Defense Score</span>
+      <span class="kpi-value" style="color:var(--matrix);">{{ team_score }} pts</span>
+      <span class="kpi-sub">Team Consensus + Admin Verification</span>
+    </div>
+    <div class="kpi-card card-glow-purple">
+      <span class="kpi-label">Dual Defense Access</span>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <a href="/api/vpn/config" class="btn btn-sm btn-primary" style="flex:1;">VPN .conf</a>
+        <button class="btn btn-sm" style="flex:1;" onclick="switchTab('blue','tab-term',document.getElementById('btn-bterm'))">Web SSH</button>
+      </div>
+    </div>
+    <div class="kpi-card card-glow-red">
+      <span class="kpi-label">Self-Lockout Guard</span>
+      <form method="post" action="/api/blue/emergency-reset" style="margin-top:6px;" onsubmit="return confirm('Restore SSH access on your target? (-50 pts penalty)');">
+        <button type="submit" class="btn btn-sm btn-red" style="width:100%;">Emergency Firewall Reset</button>
+      </form>
+    </div>
+  </div>
+
+  {% if pending_requests %}
+  <div class="card card-glow-purple">
+    <div class="card-title">Team Leader — Pending Join Requests</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+      {% for pr in pending_requests %}
+      <div class="pill" style="padding:8px 12px;">
+        <strong>{{ pr.username }}</strong>
+        <form method="post" action="/team/review-request" style="display:inline;margin-left:8px;">
+          <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="approve" />
+          <button type="submit" class="btn btn-sm btn-green">Approve</button>
+        </form>
+        <form method="post" action="/team/review-request" style="display:inline;">
+          <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="reject" />
+          <button type="submit" class="btn btn-sm btn-red">Reject</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- OPERATION ENTERPRISE BREACH — BLUE TEAM SOC BRIEFING -->
+  <div class="card card-glow-blue" style="padding:14px 18px;margin-bottom:16px;border-left:3px solid var(--cyan);">
+    <div class="flex-between" style="margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="pill pill-blue">SOC COMMAND // ENTERPRISE BREACH</span>
+        <strong style="font-size:14px;letter-spacing:0.02em;">ISOLATED TARGET: {{ target_ip }} ({{ team.scenario_name }})</strong>
+      </div>
+      <span class="pill pill-green mono">SLA MONITORED: HTTP(80) · SSH(22) · FTP(21) · SMB(445)</span>
+    </div>
+    <p class="muted" style="font-size:12.5px;line-height:1.55;margin:0;">
+      Your isolated server <code class="mono">{{ target_ip }}</code> streams real-time logs exclusively to your scenario's SIEM. Whenever Red Team captures a flag on your target, its <strong>Tiered Remediation</strong> panel unlocks below. Select a remediation tier, upload your SIEM + containment screenshot, and get <strong>100% Blue Team Consensus</strong> (all active squad members must click Approve/Agree) to send it to the Admin/Doctor for point verification.
+    </p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-btn-group="blue" onclick="switchTab('blue','tab-siem',this)">
+      <svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Live SIEM (CLM + IDS)
+    </button>
+    <button class="tab-btn" data-btn-group="blue" onclick="switchTab('blue','tab-evidence',this)">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      Remediation &amp; SOC Evidence ({{ soc_reports|length }})
+    </button>
+    <button class="tab-btn" data-btn-group="blue" onclick="switchTab('blue','tab-vpn',this)">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      WireGuard VPN &amp; SSH
+    </button>
+    <button id="btn-bterm" class="tab-btn" data-btn-group="blue" onclick="switchTab('blue','tab-term',this)">
+      <svg class="ic" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      Web Defense Terminal
+    </button>
+    <button class="tab-btn" data-btn-group="blue" onclick="switchTab('blue','tab-scores',this)">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Services &amp; Standings
+    </button>
+    <button class="tab-btn" data-btn-group="blue" onclick="switchTab('blue','tab-rules',this)">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Rules (Allow / Disallow)
+    </button>
+  </div>
+
+  <!-- TAB 1: LIVE SIEM -->
+  <div id="tab-siem" class="tab-panel active" data-tab-group="blue">
+    <div class="card card-glow-blue" style="padding:14px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <div>
+          <strong>Pre-Configured Blue Team SIEM</strong>
+          <span class="muted"> — Strictly locked to <code>{{ team.scenario_slug }}</code> (Cross-scenario queries return HTTP 403)</span>
+        </div>
+        <a href="/siem/d/cyber-arena-siem?kiosk&theme=dark&var-scenario={{ team.scenario_slug }}" target="_blank" class="btn btn-sm btn-primary">Open Fullscreen</a>
+      </div>
+      <iframe class="iframe-shell" src="/siem/d/cyber-arena-siem?kiosk&theme=dark&var-scenario={{ team.scenario_slug }}"></iframe>
+    </div>
+  </div>
+
+  <!-- TAB 2: TIERED REMEDIATION & SOC EVIDENCE + TEAM CONSENSUS -->
+  <div id="tab-evidence" class="tab-panel" data-tab-group="blue">
+    <div class="card card-glow-blue">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <div class="card-title" style="margin-bottom:0;">Active Breach Remediation Panel (Unlocks on Red Flag Capture)</div>
+        <span class="pill pill-amber">Points decay as more Blue squads remediate · All team members must Approve/Agree</span>
+      </div>
+
+      {% set active_problems = remediation_problems|rejectattr('already_approved')|list %}
+      {% if active_problems %}
+      <div class="grid-2">
+        {% for p in active_problems %}
+        <div class="card" style="background:var(--surface-2);margin-bottom:0;border-color:{{ 'rgba(0,212,255,0.55)' if p.unlocked else 'var(--border)' }};">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <span class="pill pill-purple">{{ p.service }} · {{ p.mitre_id }}</span>
+            {% if p.unlocked %}
+              <span class="pill pill-red">BREACH DETECTED · UNLOCKED</span>
+            {% else %}
+              <span class="pill">LOCKED (AWAITING RED CAPTURE)</span>
+            {% endif %}
+          </div>
+          <h3 style="font-size:15px;margin-bottom:6px;">{{ p.title }}</h3>
+          <p class="muted" style="margin-bottom:10px;">
+            {% if p.unlocked %}
+              Red Team captured this objective in your scenario ({{ p.captured_at }}). Choose your remediation depth below ({{ p.k_blue }} Blue squad{{ '' if p.k_blue == 1 else 's' }} already approved).
+            {% else %}
+              Monitor your Live SIEM. This remediation card unlocks automatically as soon as Red Team captures this flag on your isolated server.
+            {% endif %}
+          </p>
+
+          <!-- Tier Preview -->
+          <div class="grid-2" style="gap:10px;margin-bottom:12px;">
+            <div class="tier-card">
+              <div class="flex-between" style="margin-bottom:4px;">
+                <strong style="font-size:12px;color:var(--amber);">TIER 1: {{ p.tiers.basic.label }}</strong>
+                <span class="pill pill-amber mono">~{{ p.tiers.basic.estimated_points }} pts</span>
+              </div>
+              <div class="muted" style="font-size:11.5px;">{{ p.tiers.basic.summary }}</div>
+            </div>
+            <div class="tier-card" style="border-color:rgba(0,212,255,0.4);">
+              <div class="flex-between" style="margin-bottom:4px;">
+                <strong style="font-size:12px;color:var(--cyan);">TIER 2: {{ p.tiers.advanced.label }}</strong>
+                <span class="pill pill-blue mono">~{{ p.tiers.advanced.estimated_points }} pts</span>
+              </div>
+              <div class="muted" style="font-size:11.5px;">{{ p.tiers.advanced.summary }}</div>
+            </div>
+          </div>
+
+          {% if p.unlocked %}
+          <form method="post" action="/api/blue/submit-soc-report" enctype="multipart/form-data">
+            <input type="hidden" name="problem_key" value="{{ p.problem_key }}" />
+            <input type="hidden" name="mission_id" value="{{ p.mission_id }}" />
+            <label>Select Remediation Tier</label>
+            <select name="fix_tier" required>
+              <option value="basic">Tier 1 — {{ p.tiers.basic.label }} (Est. ~{{ p.tiers.basic.estimated_points }} pts)</option>
+              <option value="advanced">Tier 2 — {{ p.tiers.advanced.label }} (Est. ~{{ p.tiers.advanced.estimated_points }} pts)</option>
+            </select>
+            <label>Remediation Description (What you fixed &amp; how you verified it)</label>
+            <textarea name="containment_action" rows="2" placeholder="Describe your containment/remediation steps and verification..." required></textarea>
+            <label>SIEM / Verification Screenshot (PNG, JPG, WEBP — max 6MB)</label>
+            <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp,image/gif" required />
+            <button type="submit" class="btn btn-primary" style="width:100%;">Submit Remediation for Team Consensus</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% elif remediation_problems %}
+        <div class="alert alert-ok" style="margin-bottom:0;">All scenario breach remediations have been approved and locked for your squad! View your approved records below.</div>
+      {% else %}
+        <div class="muted">No active scenario objectives configured yet.</div>
+      {% endif %}
+    </div>
+
+    <!-- TEAM CONSENSUS & SUBMITTED EVIDENCE -->
+    <div class="card">
+      <div class="card-title">Squad SOC Evidence &amp; Team Consensus Queue ({{ soc_reports|length }})</div>
+      <p class="muted" style="margin-bottom:12px;">Every active Blue Team member must click <strong>Approve / Agree</strong> before a submission moves from <code>AWAITING_TEAM_APPROVAL</code> to the Admin/Doctor review queue.</p>
+      <table>
+        <thead><tr><th>Problem &amp; Tier</th><th>Consensus</th><th>Status</th><th>Points</th><th>Action / Proof</th></tr></thead>
+        <tbody>
+          {% for sr in soc_reports %}
+          <tr>
+            <td>
+              <strong>{{ sr.service_name }}</strong>
+              <span class="pill {{ 'pill-blue' if sr.fix_tier == 'advanced' else 'pill-amber' }}" style="margin-left:6px;">{{ (sr.fix_tier or 'basic')|upper }} · Est {{ sr.estimated_points or 100 }} pts</span>
+              {% if sr.is_alternate %}<span class="pill pill-purple" style="margin-left:4px;">ALTERNATE</span>{% endif %}
+              <div class="muted" style="font-size:11.5px;margin-top:3px;">{{ sr.attack_type }}</div>
+              <div class="muted" style="font-size:11px;">Action: {{ sr.containment_action }}</div>
+              {% if sr.admin_note %}<div style="font-size:11px;color:var(--amber);">Admin: {{ sr.admin_note }}</div>{% endif %}
+            </td>
+            <td class="mono">
+              <span class="pill {{ 'pill-green' if sr.approvals_count >= sr.active_member_count else 'pill-amber' }}">{{ sr.approvals_count }}/{{ sr.active_member_count }} Agreed</span>
+              {% if sr.approver_usernames %}<div class="muted" style="font-size:10.5px;margin-top:3px;">{{ sr.approver_usernames|join(', ') }}</div>{% endif %}
+            </td>
+            <td>
+              <span class="pill {{ 'pill-green' if sr.status == 'APPROVED' else ('pill-red' if sr.status == 'REJECTED' else ('pill-purple' if sr.status == 'AWAITING_TEAM_APPROVAL' else 'pill-amber')) }}">{{ sr.status }}</span>
+            </td>
+            <td class="mono" style="color:var(--matrix);font-weight:700;">{{ '+' if (sr.points_awarded or 0) >= 0 else '' }}{{ sr.points_awarded or 0 }}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                {% if sr.status == 'AWAITING_TEAM_APPROVAL' %}
+                  {% if not sr.approved_by_me %}
+                  <form method="post" action="/api/blue/soc-reports/{{ sr.id }}/agree" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-green">Approve / Agree</button>
+                  </form>
+                  {% else %}
+                  <span class="pill pill-green" style="font-size:10px;">YOU AGREED</span>
+                  {% endif %}
+                {% endif %}
+                <a href="/api/soc-uploads/{{ sr.screenshot_filename }}" target="_blank" class="btn btn-sm">View Proof</a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">No SOC evidence submitted yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: WIREGUARD VPN & OWN DEVICE SSH -->
+  <div id="tab-vpn" class="tab-panel" data-tab-group="blue">
+    <div class="grid-2">
+      <div class="card card-glow-blue">
+        <div class="card-title">Connect From Your Own Laptop (WireGuard VPN &amp; SSH)</div>
+        <p class="muted" style="margin-bottom:12px;">Personal WireGuard config scoped strictly to <strong>{{ team.scenario_name }} ({{ target_ip }}/32)</strong>. Target SSH (Port 22) only accepts authorized Blue Team VPN IPs.</p>
+        <div class="code-box" style="margin-bottom:12px;">Personal VPN IP:       {{ user.vpn_ip or 'Assigned on .conf download' }}
+Isolated Target IP:    {{ target_ip }} ({{ team.scenario_name }})
+Scoped Defense User:   blueteam / S{{ team.scenario_slug.split('-')[-1] }}Blue#26
+Own-Laptop SSH Cmd:    ssh -o HostKeyAlgorithms=+ssh-rsa blueteam@{{ target_ip }}</div>
+        <div class="code-box" style="margin-bottom:14px;color:#6FFBBE;"># Linux / Kali — Connect WireGuard VPN:
+sudo apt install -y wireguard
+chmod 600 ~/Downloads/wg-arena.conf
+sudo wg-quick up ~/Downloads/wg-arena.conf
+ping -c 2 {{ target_ip }}
+
+# Linux / Kali — Disconnect (Stop) WireGuard VPN:
+sudo wg-quick down ~/Downloads/wg-arena.conf
+
+# Windows / macOS:
+# Connect:    WireGuard App -&gt; Import tunnel(s) from file -&gt; wg-arena.conf -&gt; Activate
+# Disconnect: WireGuard App -&gt; Click "Deactivate"</div>
+        <a href="/api/vpn/config" class="btn btn-primary">Download WireGuard Config (.conf)</a>
+      </div>
+      <div class="card">
+        <div class="card-title">SOC Workflow &amp; Consensus Scoring</div>
+        <div style="display:grid;gap:10px;font-size:13px;">
+          <div class="tier-card">
+            <strong style="color:var(--cyan);">1. Monitor Isolated SIEM</strong>
+            <div class="muted">Observe authentication anomalies, web attack bursts, and service logs scoped strictly to your scenario.</div>
+          </div>
+          <div class="tier-card">
+            <strong style="color:var(--amber);">2. Remediate Without Breaking SLA</strong>
+            <div class="muted">Choose Basic Containment or Root-Cause Hardening while keeping required enterprise services reachable.</div>
+          </div>
+          <div class="tier-card">
+            <strong style="color:var(--matrix);">3. Team Consensus &amp; Admin Verification</strong>
+            <div class="muted">Submit your SIEM screenshot + description. Once all squad members click <strong>Approve / Agree</strong>, the Admin/Doctor validates and awards decayed points once per problem.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: WEB DEFENSE TERMINAL -->
+  <div id="tab-term" class="tab-panel" data-tab-group="blue">
+    <div class="card" style="padding:14px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <div><strong>Browser Defense Gateway</strong> <span class="muted">— Type <code>connect-s{{ team.scenario_slug.split('-')[-1] }}</code> for instant SSH to <code>{{ target_ip }}</code> · Copy/Paste: <code>Ctrl+Shift+C / V</code></span></div>
+        <a href="/terminal/blue/" target="_blank" class="btn btn-sm">Pop Out Terminal</a>
+      </div>
+      <iframe class="iframe-shell" src="/terminal/blue/"></iframe>
+    </div>
+  </div>
+
+  <!-- TAB 5: SERVICES & STANDINGS -->
+  <div id="tab-scores" class="tab-panel" data-tab-group="blue">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Live Service Health ({{ team.scenario_name }})</div>
+        <table>
+          <thead><tr><th>Service</th><th>Status</th><th>Latency</th><th>Checked</th></tr></thead>
+          <tbody>
+            {% for s in services %}
+            <tr>
+              <td><strong>{{ s.service_name }}</strong><div class="muted mono">{{ s.host }}:{{ s.port }}</div></td>
+              <td><span class="pill {{ 'pill-green' if s.status == 'UP' else 'pill-red' }}">{{ s.status }}</span></td>
+              <td class="mono">{{ s.latency_ms }}ms</td>
+              <td class="muted mono">{{ s.checked_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="muted">Waiting for Admin/Doctor to start Match...</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card card-glow-blue">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <div class="card-title" style="margin-bottom:0;">Blue Team Leaderboard (Vertical)</div>
+          <a href="/leaderboards" class="btn btn-sm btn-primary">Full Monitor</a>
+        </div>
+        <table>
+          <thead><tr><th>Rank</th><th>Blue Squad</th><th>Scenario</th><th>Points</th><th>Remediated</th></tr></thead>
+          <tbody>
+            {% for bt in blue_leaderboard %}
+            <tr>
+              <td class="mono">#{{ bt.rank }}</td>
+              <td><strong>{{ bt.name }}</strong></td>
+              <td>{{ bt.scenario_name or '-' }}</td>
+              <td class="mono" style="color:var(--cyan);font-weight:700;">{{ bt.score }}</td>
+              <td class="mono">{{ bt.vulns_patched }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="muted">No Blue teams registered yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card card-glow-blue">
+      <div class="card-title">Live Score Progression Graph</div>
+      <div id="score-chart-blue"></div>
+    </div>
+  </div>
+
+  <!-- TAB 6: RULES OF ENGAGEMENT (ALLOW / DISALLOW — ZERO COMMANDS) -->
+  <div id="tab-rules" class="tab-panel" data-tab-group="blue">
+    <div class="card">
+      <div class="card-title">Blue Team Rules of Engagement — Allowed &amp; Disallowed Boundaries</div>
+      <p class="muted" style="margin-bottom:16px;">These general rules govern all defensive operations across the arena. Violating disallowed boundaries results in point penalties or disqualification by the Admin/Doctor.</p>
+      <div class="grid-2">
+        <div class="card card-glow-green" style="background:var(--surface-2);margin-bottom:0;">
+          <h3 style="margin-bottom:12px;color:var(--matrix);font-size:16px;">ALLOWED (Permitted Defense Actions)</h3>
+          <ul style="padding-left:18px;display:grid;gap:10px;color:var(--text);font-size:13.5px;">
+            <li>Investigate and correlate logs strictly within your assigned scenario's SIEM dashboard and your assigned target server.</li>
+            <li>Harden service configurations, disable insecure defaults, restrict unauthorized access paths, and rotate exposed credentials.</li>
+            <li>Apply network access controls to contain malicious traffic while preserving legitimate service availability for scoring checks.</li>
+            <li>Collaborate inside your Blue Team squad to review, verify, and mutually approve remediation evidence before submission.</li>
+            <li>Submit an alternate or deeper remediation for Admin/Doctor review if you improve upon an earlier containment step.</li>
+          </ul>
+        </div>
+        <div class="card card-glow-red" style="background:var(--surface-2);margin-bottom:0;">
+          <h3 style="margin-bottom:12px;color:var(--crimson);font-size:16px;">DISALLOWED (Strictly Prohibited Actions)</h3>
+          <ul style="padding-left:18px;display:grid;gap:10px;color:var(--text);font-size:13.5px;">
+            <li><strong>No Cross-Scenario Access:</strong> Never attempt to scan, connect to, or query targets, logs, or SIEM dashboards belonging to other scenarios or squads.</li>
+            <li><strong>No Destructive Sabotage:</strong> Do not intentionally crash, wipe, or permanently shut down core enterprise services just to hide a vulnerability.</li>
+            <li><strong>No Counter-Attacking Red Team:</strong> Offensive retaliation against student devices, VPN peers, or portal infrastructure is strictly forbidden.</li>
+            <li><strong>No Log Tampering or Evidence Fabrication:</strong> Never delete, falsify, or alter audit logs or submit fabricated screenshots.</li>
+            <li><strong>No Flag Modification:</strong> Do not delete, rename, or tamper with competition flag files on your target server.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  startCountdown('cd', {{ match.countdown_seconds }}, {{ match.round_seconds }});
+  startStopwatch('sw', {{ match.elapsed_seconds }}, {{ 'true' if match.state == 'RUNNING' else 'false' }});
+  renderScoreChart('score-chart-blue');
+  setInterval(() => renderScoreChart('score-chart-blue'), 20000);
+  {% if mission_completed %}setTimeout(launchCelebration, 350);{% endif %}
+</script>
+{% endblock %}

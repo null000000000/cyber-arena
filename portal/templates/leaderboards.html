@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Live Leaderboards{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark">CA</span>
+    <span class="brand-title">CYBER ARENA LEADERBOARDS</span>
+    <span class="pill pill-green"><span class="live-dot"></span> {{ match.state }} · R#{{ match.current_round }}</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    {% if user.role in ('doctor', 'admin') %}
+      <a href="/doctor" class="btn btn-sm btn-primary">Doctor Observatory</a>
+    {% elif user.team and user.team.side == 'red' and user.red_completed %}
+      <a href="/congrats" class="btn btn-sm btn-green">Congratulations</a>
+    {% elif user.team %}
+      <a href="/workspace" class="btn btn-sm btn-primary">Workspace</a>
+    {% else %}
+      <a href="/lobby" class="btn btn-sm btn-primary">Lobby</a>
+    {% endif %}
+    <span class="pill">{{ user.username }}</span>
+    <a href="/logout" class="btn btn-sm">Logout</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="kpi-grid">
+    <div class="kpi-card card-glow-red">
+      <span class="kpi-label">Best Red Team</span>
+      <span class="kpi-value" style="color:#FF6B6B;">{{ best_red.name if best_red else '—' }}</span>
+      <span class="kpi-sub">{{ best_red.score ~ ' pts' if best_red else 'No Red teams yet' }}</span>
+    </div>
+    <div class="kpi-card card-glow-blue">
+      <span class="kpi-label">Best Blue Team</span>
+      <span class="kpi-value" style="color:var(--cyan);">{{ best_blue.name if best_blue else '—' }}</span>
+      <span class="kpi-sub">{{ best_blue.score ~ ' pts' if best_blue else 'No Blue teams yet' }}</span>
+    </div>
+    <div class="kpi-card card-glow-green">
+      <span class="kpi-label">Best Overall Team</span>
+      <span class="kpi-value" style="color:var(--matrix);">{{ best_overall.name if best_overall else '—' }}</span>
+      <span class="kpi-sub">{{ best_overall.score ~ ' pts (' ~ best_overall.side|upper ~ ')' if best_overall else 'Waiting for scores' }}</span>
+    </div>
+  </div>
+
+  <div class="card card-glow-green">
+    <div class="card-title">Unified Best-Team Monitor</div>
+    <table>
+      <thead><tr><th>Rank</th><th>Team</th><th>Side</th><th>Scenario</th><th>Total Points</th><th>Flags</th><th>Remediated</th></tr></thead>
+      <tbody>
+        {% for t in unified_leaderboard %}
+        <tr>
+          <td class="mono">#{{ t.rank }}</td>
+          <td><strong>{{ t.name }}</strong></td>
+          <td><span class="pill {{ 'pill-blue' if t.side == 'blue' else 'pill-red' }}">{{ t.side|upper }}</span></td>
+          <td>{{ t.scenario_name or '-' }}</td>
+          <td class="mono" style="color:var(--matrix);font-weight:700;">{{ t.score }}</td>
+          <td class="mono">{{ t.flags_captured }}/{{ t.total_missions }}</td>
+          <td class="mono">{{ t.vulns_patched }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No teams registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card card-glow-red">
+      <div class="card-title">Red Team Leaderboard &amp; Player Breakdown</div>
+      {% for rt in red_leaderboard %}
+      <div class="card" style="background:var(--surface-2);margin-bottom:12px;">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <strong>#{{ rt.rank }} {{ rt.name }} ({{ rt.scenario_name or '-' }})</strong>
+          <span class="pill pill-red">{{ rt.score }} pts · {{ rt.flags_captured }}/{{ rt.total_missions }} flags</span>
+        </div>
+        <table>
+          <thead><tr><th>Player</th><th>Points</th><th>Flags</th><th>Hints</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for p in rt.players %}
+            <tr>
+              <td>{{ p.username }}</td>
+              <td class="mono">{{ p.score }}</td>
+              <td class="mono">{{ p.flags_solved }}/{{ p.total_missions }}</td>
+              <td class="mono">-{{ p.hint_cost }}</td>
+              <td>{% if p.completed %}<span class="pill pill-green">FINISHED</span>{% else %}<span class="pill">ACTIVE</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="muted">No players</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="muted">No Red teams registered yet.</div>
+      {% endfor %}
+    </div>
+
+    <div class="card card-glow-blue">
+      <div class="card-title">Blue Team Leaderboard (Vertical)</div>
+      <table>
+        <thead><tr><th>Rank</th><th>Blue Squad</th><th>Scenario</th><th>Points</th><th>Patched</th></tr></thead>
+        <tbody>
+          {% for bt in blue_leaderboard %}
+          <tr>
+            <td class="mono">#{{ bt.rank }}</td>
+            <td><strong>{{ bt.name }}</strong></td>
+            <td>{{ bt.scenario_name or '-' }}</td>
+            <td class="mono" style="color:var(--cyan);font-weight:700;">{{ bt.score }}</td>
+            <td class="mono">{{ bt.vulns_patched }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">No Blue teams registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

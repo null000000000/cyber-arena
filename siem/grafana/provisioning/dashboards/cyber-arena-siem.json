@@ -1,0 +1,93 @@
+{
+  "uid": "cyber-arena-siem",
+  "title": "CYBER ARENA — Live Blue Team SIEM (CLM + IDS)",
+  "tags": ["cyber-arena", "blue-team", "siem"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "scenario",
+        "label": "Scenario",
+        "type": "custom",
+        "query": ".*,scenario-1,scenario-2,scenario-3",
+        "current": { "text": "All", "value": ".*" },
+        "options": [
+          { "text": "All", "value": ".*", "selected": true },
+          { "text": "Scenario 1", "value": "scenario-1", "selected": false },
+          { "text": "Scenario 2", "value": "scenario-2", "selected": false },
+          { "text": "Scenario 3", "value": "scenario-3", "selected": false }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Auth, FTP Anonymous & SMB Login Activity",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki-cyber-arena" },
+      "targets": [
+        {
+          "expr": "sum by (scenario) (count_over_time({job=\"cyber-arena\", scenario=~\"$scenario\"} |~ \"(?i)(failed password|invalid user|authentication failure|anonymous|ok login|fail login|smbd|connect to service|sudo)\" [1m]))",
+          "legendFormat": "{{scenario}} Auth/FTP/SMB Events"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 65 }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "HTTP / Admin Panel & Web Recon Radar (robots.txt, Gobuster, SQLi, 4xx/5xx)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki-cyber-arena" },
+      "targets": [
+        {
+          "expr": "sum by (scenario) (count_over_time({job=\"cyber-arena\", scenario=~\"$scenario\"} |~ \"(?i)(union.*select|or 1=1|etc/passwd|robots[.]txt|admin-panel|admin|gobuster|sqlmap| 40[134] | 500 )\" [1m]))",
+          "legendFormat": "{{scenario}} Web/Admin Activity"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "orange" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 65 }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "IDS / Firewall / Auth / FTP / SMB Security Alerts",
+      "type": "logs",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "datasource": { "type": "loki", "uid": "loki-cyber-arena" },
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "targets": [
+        {
+          "expr": "{job=\"cyber-arena\", scenario=~\"$scenario\"} |~ \"(?i)(ALERT|IDS|NMAP|SCAN|IPTABLES|ANONYMOUS|ADMIN-PANEL|ROBOTS|FAILED|DENIED|SAMBA|SMBD|VSFTPD|SUDO|ROOT)\""
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Real-Time Live Log Stream (All Target Telemetry)",
+      "type": "logs",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "datasource": { "type": "loki", "uid": "loki-cyber-arena" },
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "targets": [
+        {
+          "expr": "{job=\"cyber-arena\", scenario=~\"$scenario\"}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Squad Lobby{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark">CA</span>
+    <span class="brand-title">CYBER ARENA</span>
+    <span class="pill pill-amber">SQUAD LOBBY</span>
+    <span class="pill">MATCH: {{ match.state }}</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="pill">{{ user.username }}</span>
+    <span class="pill pill-blue">VPN: {{ user.vpn_ip or 'Pending .conf' }}</span>
+    <a href="/logout" class="btn btn-sm">Logout</a>
+  </div>
+</div>
+
+<div class="container">
+  {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+  {% if msg %}<div class="alert alert-ok">{{ msg }}</div>{% endif %}
+
+  <div class="grid-3" style="margin-bottom: 18px;">
+    {% for sc in scenarios %}
+    <div class="card" style="margin-bottom:0;">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <strong style="font-size:14px;">{{ sc.name }}</strong>
+        <span class="pill pill-green mono">{{ sc.subnet_cidr }}</span>
+      </div>
+      <div class="muted" style="display:flex;justify-content:space-between;">
+        <span>RED: <strong style="color:{{ '#FF7A7A' if sc.red_team_id else 'var(--matrix)' }}">{{ 'OCCUPIED' if sc.red_team_id else 'OPEN SLOT' }}</strong></span>
+        <span>BLUE: <strong style="color:{{ 'var(--cyan)' if sc.blue_team_id else 'var(--matrix)' }}">{{ 'OCCUPIED' if sc.blue_team_id else 'OPEN SLOT' }}</strong></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid-2">
+    <div class="card card-glow-blue">
+      <div class="card-title">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        Create Squad (Become Team Leader)
+      </div>
+      <p class="muted" style="margin-bottom:14px;">Claim an open Red or Blue slot in any of the 3 parallel scenarios.</p>
+      <form method="post" action="/lobby/create-team">
+        <label>Squad Name</label>
+        <input type="text" name="name" placeholder="e.g. BlueTeam_Karim or RedSquad_Alpha" required />
+        <label>Role Assignment</label>
+        <select name="side" required>
+          <option value="blue">Blue Team — SOC Defender (SIEM + Remediation)</option>
+          <option value="red">Red Team — Offensive Operator (Kali VPN + AttackBox)</option>
+        </select>
+        <label>Parallel Scenario Arena</label>
+        <select name="scenario_id" required>
+          {% for sc in scenarios %}
+            <option value="{{ sc.id }}">{{ sc.name }} ({{ sc.subnet_cidr }}) — Red: {{ 'Taken' if sc.red_team_id else 'Open' }} | Blue: {{ 'Taken' if sc.blue_team_id else 'Open' }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Deploy Squad &amp; Enter Workspace</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Join Active Squad (Auto-Redirects on Approval)
+      </div>
+      {% if teams %}
+      <table>
+        <thead><tr><th>Squad</th><th>Side</th><th>Scenario</th><th>Roster</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for t in teams %}
+          <tr>
+            <td><strong>{{ t.name }}</strong><div class="muted">Leader: {{ t.leader_name }}</div></td>
+            <td><span class="pill {{ 'pill-blue' if t.side == 'blue' else 'pill-red' }}">{{ t.side|upper }}</span></td>
+            <td>{{ t.scenario_name or '-' }}</td>
+            <td class="mono">{{ t.member_count }}/{{ t.max_members }}</td>
+            <td>
+              {% if pending.get(t.id) == 'pending' %}
+                <span class="pill pill-amber">PENDING</span>
+              {% elif pending.get(t.id) == 'rejected' %}
+                <span class="pill pill-red">REJECTED</span>
+              {% elif t.member_count >= t.max_members %}
+                <span class="muted">FULL</span>
+              {% else %}
+                <form method="post" action="/lobby/request-join" style="display:inline;">
+                  <input type="hidden" name="team_id" value="{{ t.id }}" />
+                  <button type="submit" class="btn btn-sm btn-green">Request Join</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="muted">No squads deployed yet. Create the first Red or Blue squad on the left.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/lobby/status');
+      const d = await r.json();
+      if (d.redirect) window.location.href = d.redirect;
+    } catch (e) {}
+  }, 3000);
+</script>
+{% endblock %}

@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Red Team Battle HUD{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark" style="border-color:rgba(255,46,84,0.55);color:var(--crimson);">CA</span>
+    <span class="brand-title">CYBER ARENA</span>
+    <span class="pill pill-red">{{ team.scenario_name }} · {{ team.team_name }}</span>
+    <span class="pill pill-green"><span class="live-dot"></span> {{ match.state }} · R#{{ match.current_round }}</span>
+    <span class="pill pill-amber">NEXT CHECK: <span id="cd">{{ match.countdown_seconds }}s</span></span>
+    <span class="pill pill-blue">ELAPSED: <span id="sw">00:00</span></span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    {% if pending_requests %}<span class="pill pill-purple">REQUESTS ({{ pending_requests|length }})</span>{% endif %}
+    <a href="/leaderboards" class="btn btn-sm btn-primary">Live Leaderboards</a>
+    <span class="pill">{{ user.username }}</span>
+    <a href="/logout" class="btn btn-sm">Logout</a>
+  </div>
+</div>
+
+<div class="container">
+  {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+  {% if msg %}<div class="alert alert-ok">{{ msg }}</div>{% endif %}
+
+  <!-- HERO KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi-card card-glow-red">
+      <span class="kpi-label">Active Offensive Squad</span>
+      <span class="kpi-value" style="color:var(--crimson);">{{ team.team_name }}</span>
+      <span class="kpi-sub">{{ team.scenario_name }} · {{ team_member_count }}/{{ max_members }} Operators</span>
+    </div>
+    <div class="kpi-card card-glow-green">
+      <span class="kpi-label">Your Score / Squad Score</span>
+      <span class="kpi-value" style="color:var(--matrix);">{{ my_score }} <span style="font-size:14px;color:var(--muted);">/ {{ team_score }} pts</span></span>
+      <span class="kpi-sub">Your Progress: <strong class="mono" style="color:var(--text);">{{ solved_count }}/{{ total_missions }}</strong> Flags · First Blood +50</span>
+    </div>
+    <div class="kpi-card card-glow-blue">
+      <span class="kpi-label">WireGuard VPN Identity (LHOST)</span>
+      <span class="kpi-value" style="color:var(--cyan);">{{ user.vpn_ip or 'Download .conf' }}</span>
+      <span class="kpi-sub">Scoped Target: {{ target_ip }}/32</span>
+    </div>
+    <div class="kpi-card card-glow-purple">
+      <span class="kpi-label">Dual Attack Access</span>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <a href="/api/vpn/config" class="btn btn-sm btn-primary" style="flex:1;">Kali .conf</a>
+        <button class="btn btn-sm btn-red" style="flex:1;" onclick="switchTab('red','tab-attackbox',document.getElementById('btn-ab'))">AttackBox</button>
+      </div>
+    </div>
+  </div>
+
+  {% if pending_requests %}
+  <div class="card card-glow-purple">
+    <div class="card-title">Squad Leader — Pending Enlistment Requests</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+      {% for pr in pending_requests %}
+      <div class="pill" style="padding:8px 12px;">
+        <strong>{{ pr.username }}</strong>
+        <form method="post" action="/team/review-request" style="display:inline;margin-left:8px;">
+          <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="approve" />
+          <button type="submit" class="btn btn-sm btn-green">Approve</button>
+        </form>
+        <form method="post" action="/team/review-request" style="display:inline;">
+          <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="reject" />
+          <button type="submit" class="btn btn-sm btn-red">Reject</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- OPERATION ENTERPRISE BREACH — RED TEAM BRIEFING + DYNAMIC DECAY FORMULA -->
+  <div class="card card-glow-red" style="padding:14px 18px;margin-bottom:16px;border-left:3px solid var(--crimson);">
+    <div class="flex-between" style="margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="pill pill-red">OPERATION: ENTERPRISE BREACH</span>
+        <strong style="font-size:14px;letter-spacing:0.02em;">PER-USER SCORING · LIVE SPEED &amp; SOLVE DECAY</strong>
+      </div>
+      <span class="pill pill-amber mono">ISOLATED TARGET: {{ target_ip }} ({{ team.scenario_name }})</span>
+    </div>
+    <p class="muted" style="font-size:12.5px;line-height:1.55;margin:0 0 8px 0;">
+      Target <code class="mono">{{ target_ip }}</code> is 100% isolated for your scenario. Each squad member can submit every flag once (up to your squad roster cap). Completing all <strong>{{ total_missions }}</strong> flags locks your session to the Congratulations screen so your teammates can finish cleanly.
+    </p>
+    <div class="pill pill-amber" style="font-size:11px;">
+      DYNAMIC SCORING: Flag values decrease over time as more operators capture them — solve fast to earn higher points!
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-btn-group="red" onclick="switchTab('red','tab-missions',this)">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      Missions &amp; Flag Submission
+    </button>
+    <button class="tab-btn" data-btn-group="red" onclick="switchTab('red','tab-kali',this)">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+      Own Kali (WireGuard VPN)
+    </button>
+    <button id="btn-ab" class="tab-btn" data-btn-group="red" onclick="switchTab('red','tab-attackbox',this)">
+      <svg class="ic" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      Web AttackBox
+    </button>
+    <button class="tab-btn" data-btn-group="red" onclick="switchTab('red','tab-lb',this)">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      Global Standings
+    </button>
+  </div>
+
+  <!-- TAB 1: TARGETS, MISSIONS & FLAG SUBMISSION -->
+  <div id="tab-missions" class="tab-panel active" data-tab-group="red">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          Assigned Target &amp; Squad Progress
+        </div>
+        <div class="target-tile" style="cursor:default;margin-bottom:14px;">
+          <div class="flex-between">
+            <strong style="font-size:14px;">Isolated Enterprise Target ({{ team.scenario_name }})</strong>
+            <span class="pill pill-green">ISOLATED LAB</span>
+          </div>
+          <div class="mono" style="color:var(--cyan);margin:6px 0;font-size:13.5px;">Target IP: <strong>{{ target_ip }}</strong></div>
+          <div class="muted" style="margin-bottom:8px;">Scope: FTP (21), SMB (445 — read-only shares), HTTP (80).</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" onclick="copyText('{{ target_ip }}', this)">Copy IP: {{ target_ip }}</button>
+            <button class="btn btn-sm" onclick="copyText('http://{{ target_ip }}/', this)">Copy HTTP URL</button>
+          </div>
+        </div>
+        {% if teammate_progress %}
+        <div class="card-title" style="margin-top:8px;margin-bottom:8px;">Squad Roster Progress</div>
+        <table>
+          <thead><tr><th>Operator</th><th>Score</th><th>Flags</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for tp in teammate_progress %}
+            <tr>
+              <td><strong>{{ tp.username }}</strong>{% if tp.user_id == user.id %} <span class="pill pill-blue" style="font-size:10px;">YOU</span>{% endif %}</td>
+              <td class="mono" style="color:var(--matrix);">{{ tp.score }} pts</td>
+              <td class="mono">{{ tp.flags_solved }}/{{ tp.total_missions }}</td>
+              <td>{% if tp.completed %}<span class="pill pill-green">FINISHED</span>{% else %}<span class="pill">ACTIVE</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+
+      <div class="card card-glow-red">
+        <div class="card-title">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          Submit Captured Flag
+        </div>
+        <p class="muted" style="margin-bottom:12px;">Rate-limited (5 wrong attempts/min) · Per-user idempotent submission · Dynamic live value + <strong style="color:var(--matrix);">+50 First Blood</strong>.</p>
+        <div id="flag-feedback"></div>
+        <form id="flag-form" onsubmit="submitFlagAjax(event)">
+          <label>Flag Payload</label>
+          <input type="text" id="flag-input" name="flag_text" class="mono" placeholder="FLAG{...}" required />
+          <button type="submit" id="flag-btn" class="btn btn-red" style="width:100%;">Verify &amp; Claim Live Points</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex-between" style="margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:0;">Scenario Missions — Live Decaying Values (MITRE ATT&amp;CK)</div>
+        <span class="pill pill-amber">Values decay automatically as solves &amp; time increase</span>
+      </div>
+      {% if missions %}
+      <div class="grid-3">
+        {% for m in missions %}
+        <div class="card" style="background:var(--surface-2);margin-bottom:0;border-color:{{ 'rgba(16,185,129,0.5)' if m.solved_by_me else 'var(--border-bright)' }};">
+          <div class="flex-between" style="margin-bottom:8px;">
+            <span class="pill {{ 'pill-green' if m.difficulty == 'easy' else ('pill-amber' if m.difficulty == 'medium' else 'pill-red') }}">{{ m.difficulty|upper }}</span>
+            <span class="pill pill-purple">{{ m.mitre_id }}</span>
+          </div>
+          <h3 style="font-size:15px;margin-bottom:6px;">{{ m.title }}</h3>
+          <p class="muted" style="margin-bottom:10px;">{{ m.target_name|upper }} ({{ m.service }}) — {{ m.description }}</p>
+
+          <!-- Live Dynamic Value Readout (Formula & Rate Hidden) -->
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;">
+            <div class="flex-between" style="margin-bottom:4px;">
+              <span class="muted" style="font-size:11px;text-transform:uppercase;">Current Flag Value</span>
+              <strong class="mono" style="color:var(--amber);font-size:15px;">{{ m.live_points }} PTS</strong>
+            </div>
+            <div class="flex-between muted mono" style="font-size:10.5px;">
+              <span>Dynamic Value (decreases with solves)</span>
+              <span>{{ m.global_solves }} solve{{ '' if m.global_solves == 1 else 's' }}</span>
+            </div>
+          </div>
+
+          {% if m.solved_by_me %}
+            <span class="pill pill-green">CAPTURED BY YOU</span>
+          {% else %}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              {% if not m.any_solved %}<span class="pill pill-red">FIRST BLOOD +50</span>{% endif %}
+              {% if m.team_solved %}<span class="pill pill-blue">SQUAD SOLVED (YOU CAN STILL SUBMIT)</span>{% endif %}
+            </div>
+            {% if m.hint_text %}
+              {% if m.hint_unlocked_by_me %}
+                <div class="code-box" style="margin-top:8px;border-color:rgba(255,184,0,0.45);color:#FFDEA8;">SPECIAL HELP / HINT:
+{{ m.hint_text }}</div>
+              {% else %}
+                <form method="post" action="/api/unlock-hint" style="margin-top:8px;" onsubmit="return confirm('Unlock {{ 'Special Help' if m.hint_cost >= 70 else 'Hint' }} for -{{ m.hint_cost }} pts? This deducts {{ m.hint_cost }} pts from YOUR score and YOUR TEAM score.');">
+                  <input type="hidden" name="mission_id" value="{{ m.id }}" />
+                  <button type="submit" class="btn btn-sm {{ 'btn-red' if m.hint_cost >= 70 else 'btn-amber' }}" style="width:100%;">
+                    {% if m.hint_cost == 70 %}
+                      Unlock SMB Root Special Help (-70 pts)
+                    {% elif m.hint_cost >= 100 %}
+                      Unlock Admin Email Hint (-{{ m.hint_cost }} pts)
+                    {% else %}
+                      Unlock Hint (-{{ m.hint_cost }} pts)
+                    {% endif %}
+                  </button>
+                </form>
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+        <div class="alert alert-ok" style="margin-bottom:0;">
+          No flags have been deployed to this scenario yet. Add custom flags from the <strong>Admin Observatory</strong>.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- TAB 2: OWN KALI WIREGUARD -->
+  <div id="tab-kali" class="tab-panel" data-tab-group="red">
+    <div class="card card-glow-blue">
+      <div class="card-title">Connect Your Own Kali Linux Machine (WireGuard VPN)</div>
+      <p class="muted" style="margin-bottom:14px;">Cryptographic Static VPN IP (use as Metasploit <code>LHOST</code>): <strong class="mono" style="color:var(--cyan);">{{ user.vpn_ip or 'Assigned on .conf download' }}</strong> · AllowedIPs scoped strictly to <code class="mono">{{ target_ip }}/32</code>.</p>
+      <a href="/api/vpn/config" class="btn btn-primary" style="margin-bottom:14px;">Download My WireGuard Config (.conf)</a>
+      <div class="code-box"># Linux / Kali — Connect WireGuard VPN:
+sudo apt install -y wireguard
+chmod 600 ./wg-arena.conf
+sudo wg-quick up ./wg-arena.conf
+nmap -sV {{ target_ip }}
+
+# Disconnect (Stop) WireGuard VPN:
+sudo wg-quick down ./wg-arena.conf</div>
+    </div>
+  </div>
+
+  <!-- TAB 3: WEB ATTACKBOX -->
+  <div id="tab-attackbox" class="tab-panel" data-tab-group="red">
+    <div class="card" style="padding:14px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <div><strong>Isolated Web AttackBox</strong> <span class="muted"> — Preloaded: <code>nmap, smbclient, ftp, curl, ssh, nc, python3, samba-exploit helper</code> · Copy/Paste: <code>Ctrl+Shift+C / V</code></span></div>
+        <a href="/terminal/red/" target="_blank" class="btn btn-sm">Pop Out Window</a>
+      </div>
+      <iframe class="iframe-shell" src="/terminal/red/"></iframe>
+    </div>
+  </div>
+
+  <!-- TAB 4: GLOBAL STANDINGS -->
+  <div id="tab-lb" class="tab-panel" data-tab-group="red">
+    <div class="kpi-grid">
+      <div class="kpi-card card-glow-red">
+        <span class="kpi-label">Best Red Team</span>
+        <span class="kpi-value" style="color:var(--crimson);">{{ best_red.name if best_red else '—' }}</span>
+        <span class="kpi-sub">{{ best_red.score ~ ' pts' if best_red else 'No Red teams yet' }}</span>
+      </div>
+      <div class="kpi-card card-glow-blue">
+        <span class="kpi-label">Best Blue Team</span>
+        <span class="kpi-value" style="color:var(--cyan);">{{ best_blue.name if best_blue else '—' }}</span>
+        <span class="kpi-sub">{{ best_blue.score ~ ' pts' if best_blue else 'No Blue teams yet' }}</span>
+      </div>
+      <div class="kpi-card card-glow-amber">
+        <span class="kpi-label">Best Overall Team</span>
+        <span class="kpi-value" style="color:var(--amber);">{{ best_overall.name if best_overall else '—' }}</span>
+        <span class="kpi-sub">{{ best_overall.score ~ ' pts (' ~ best_overall.side|upper ~ ')' if best_overall else 'Waiting for scores' }}</span>
+      </div>
+    </div>
+    <div class="card card-glow-blue">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <div class="card-title" style="margin-bottom:0;">Live Score Progression Graph</div>
+        <a href="/leaderboards" class="btn btn-sm btn-primary">Open Full Leaderboards Monitor</a>
+      </div>
+      <div id="score-chart-red"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Unified Global Standings</div>
+      <table>
+        <thead><tr><th>Rank</th><th>Squad</th><th>Side</th><th>Scenario</th><th>Score</th><th>Flags</th><th>Patched</th></tr></thead>
+        <tbody>
+          {% for lb in unified_leaderboard %}
+          <tr>
+            <td class="mono">#{{ lb.rank }}</td><td><strong>{{ lb.name }}</strong></td>
+            <td><span class="pill {{ 'pill-blue' if lb.side == 'blue' else 'pill-red' }}">{{ lb.side|upper }}</span></td>
+            <td>{{ lb.scenario_name or '-' }}</td><td class="mono" style="color:var(--matrix);font-weight:700;">{{ lb.score }}</td><td class="mono">{{ lb.flags_captured }}/{{ lb.total_missions }}</td><td class="mono">{{ lb.vulns_patched }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  startCountdown('cd', {{ match.countdown_seconds }}, {{ match.round_seconds }});
+  startStopwatch('sw', {{ match.elapsed_seconds }}, {{ 'true' if match.state == 'RUNNING' else 'false' }});
+  renderScoreChart('score-chart-red');
+  setInterval(() => renderScoreChart('score-chart-red'), 20000);
+  async function submitFlagAjax(e) {
+    e.preventDefault();
+    const btn = document.getElementById('flag-btn');
+    const fb = document.getElementById('flag-feedback');
+    const flagVal = document.getElementById('flag-input').value.trim();
+    if (!flagVal) return;
+    btn.disabled = true;
+    try {
+      const formData = new FormData();
+      formData.append('flag_text', flagVal);
+      const utf8Bytes = new TextEncoder().encode(flagVal);
+      const hexKey = Array.from(utf8Bytes.slice(0, 24), b => b.toString(16).padStart(2, '0')).join('');
+      formData.append('idempotency_key', 'ui:' + utf8Bytes.length + ':' + hexKey);
+      const r = await fetch('/api/submit-flag', { method: 'POST', body: formData });
+      const d = await r.json();
+      const box = document.createElement('div');
+      box.className = `alert ${d.ok ? 'alert-ok' : 'alert-err'}`;
+      box.textContent = d.message || 'Submission processed.';
+      fb.replaceChildren(box);
+      if (d.ok && !d.duplicate) {
+        launchCelebration();
+        if (d.user_completed && d.redirect) {
+          setTimeout(() => { window.location.href = d.redirect; }, 1400);
+        } else {
+          setTimeout(() => window.location.reload(), 1400);
+        }
+      } else if (d.completed && d.redirect) {
+        window.location.href = d.redirect;
+      }
+    } catch (err) {
+      fb.innerHTML = `<div class="alert alert-err">Network error submitting flag.</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}

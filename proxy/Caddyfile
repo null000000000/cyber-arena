@@ -1,0 +1,91 @@
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+
+	# 1a. SIEM Query / Datasource APIs — proxied directly to Portal for strict POST-body & path scenario isolation
+	@siem_query {
+		path /siem/api/ds/query* /siem/api/tsdb/query* /siem/apis/* /siem/api/datasources /siem/api/datasources/*
+	}
+	handle @siem_query {
+		reverse_proxy portal:8000 {
+			header_up Host {http.request.host}
+		}
+	}
+
+	# 1. Blue Team / Doctor Live SIEM (Grafana) - Strictly gated by forward_auth
+	handle /siem* {
+		forward_auth portal:8000 {
+			uri /api/auth/verify?scope=siem
+			header_up -Upgrade
+			header_up -Connection
+			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
+		}
+		reverse_proxy grafana:3000 {
+			header_up Host {http.request.host}
+		}
+	}
+
+	# 2. Blue Team Defense Web Terminal (ttyd) - Strictly gated by forward_auth
+	handle_path /terminal/blue* {
+		forward_auth portal:8000 {
+			uri /api/auth/verify?scope=terminal_blue
+			header_up -Upgrade
+			header_up -Connection
+			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
+		}
+		reverse_proxy ttyd-blue:7681 {
+			flush_interval -1
+		}
+	}
+
+	# 3. Red Team Web AttackBox (ttyd) - Strictly gated by forward_auth
+	handle_path /terminal/red* {
+		forward_auth portal:8000 {
+			uri /api/auth/verify?scope=terminal_red
+			header_up -Upgrade
+			header_up -Connection
+			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
+		}
+		reverse_proxy ttyd-red:7681 {
+			flush_interval -1
+		}
+	}
+
+	# 4. Metasploitable Web / WebDAV via Cloudflare Tunnel (Red Team / Doctor, scenario-scoped)
+	handle_path /target/msf* {
+		forward_auth portal:8000 {
+			uri /api/auth/verify?scope=terminal_red
+			header_up -Upgrade
+			header_up -Connection
+			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
+		}
+		@s2 header X-Arena-Scenario scenario-2
+		handle @s2 {
+			reverse_proxy target-msf-2:80
+		}
+		@s3 header X-Arena-Scenario scenario-3
+		handle @s3 {
+			reverse_proxy target-msf-3:80
+		}
+		reverse_proxy target-msf-1:80
+	}
+
+	# 5. WireGuard Admin UI (wg-easy) - Doctor/Admin only
+	handle_path /vpn-admin* {
+		forward_auth portal:8000 {
+			uri /api/auth/verify?scope=admin
+			header_up -Upgrade
+			header_up -Connection
+		}
+		reverse_proxy wg-easy:51821
+	}
+
+	# 5. Main Arena Portal (FastAPI + Built-in Async Scoring Core + Observatory)
+	handle {
+		reverse_proxy portal:8000
+	}
+}

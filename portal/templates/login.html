@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}CYBER ARENA — Tactical Access{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark">CA</span>
+    <span class="brand-title">CYBER ARENA</span>
+    <span class="pill pill-green"><span class="live-dot"></span> SYSTEMS ONLINE</span>
+  </div>
+  <span class="pill pill-purple">RED vs BLUE · PARALLEL CYBER RANGE</span>
+</div>
+
+<div class="container" style="max-width: 920px; margin-top: 28px;">
+  <div class="card card-glow-green" style="margin-bottom: 22px; text-align: center; padding: 26px;">
+    <div style="display:inline-flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;justify-content:center;">
+      <span class="pill pill-red">OFFENSIVE OPERATIONS</span>
+      <span class="pill pill-blue">SOC &amp; LIVE SIEM</span>
+      <span class="pill pill-purple">MITRE ATT&amp;CK · SOC DEFENSE</span>
+    </div>
+    <h1 style="font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;">Enter the Live Cyber Range</h1>
+    <p class="muted" style="font-size: 13.5px; max-width: 620px; margin: 0 auto;">
+      Zero-setup tactical platform. Register in 5 seconds, claim your squad in up to 3 parallel Red vs. Blue scenarios, and launch straight into live attack or SOC defense.
+    </p>
+  </div>
+
+  {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+  {% if msg %}<div class="alert alert-ok">{{ msg }}</div>{% endif %}
+
+  <div class="grid-2">
+    <div class="card card-glow-blue">
+      <div class="card-title">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Operator Sign In
+      </div>
+      <p class="muted" style="margin-bottom:16px;">Students, Squad Leaders, and Admin Observatory access.</p>
+      <form method="post" action="/login">
+        <label>Username</label>
+        <input type="text" name="username" placeholder="e.g. admin or karim_blue" required />
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Enter password" required />
+        <button type="submit" class="btn btn-primary" style="width:100%;">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Authenticate &amp; Enter
+        </button>
+      </form>
+    </div>
+
+    <div class="card card-glow-green">
+      <div class="card-title">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        New Student Enlistment
+      </div>
+      <p class="muted" style="margin-bottom:16px;">Auto-provisions your cryptographic WireGuard VPN IP and enters the Squad Lobby.</p>
+      <form method="post" action="/register">
+        <label>Operator Handle</label>
+        <input type="text" name="username" minlength="3" placeholder="e.g. ahmed_red" required />
+        <label>Access Passphrase</label>
+        <input type="password" name="password" minlength="4" placeholder="min 4 characters" required />
+        <button type="submit" class="btn btn-green" style="width:100%;">
+          <svg class="ic" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          Create Account &amp; Enter Lobby
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
