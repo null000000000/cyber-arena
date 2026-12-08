@@ -37,7 +37,7 @@
 			header_up -Connection
 			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
 		}
-		reverse_proxy ttyd-blue:7681 {
+		reverse_proxy 10.97.2.2:7681 {
 			flush_interval -1
 		}
 	}
@@ -50,7 +50,7 @@
 			header_up -Connection
 			copy_headers X-Arena-User X-Arena-Role X-Arena-Scenario
 		}
-		reverse_proxy ttyd-red:7681 {
+		reverse_proxy 10.97.1.2:7681 {
 			flush_interval -1
 		}
 	}

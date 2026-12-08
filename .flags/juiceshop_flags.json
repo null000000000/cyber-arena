@@ -1,0 +1,1064 @@
+[
+  {
+    "key": "passwordHashLeakChallenge",
+    "name": "Password Hash Leak",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "9ad32da973e146530c8f064f1ed429426e93a7e6",
+    "flag_sha256": "0608b8da1057c6fb73666d5ca2799288d018e799d8af4587e4a96bb22125a718"
+  },
+  {
+    "key": "restfulXssChallenge",
+    "name": "API-only XSS",
+    "category": "XSS",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "c949eb68b8a464dd38b04b860f27e96d13984ea9",
+    "flag_sha256": "5954207a71a97ad1016708ba290b72d3b92dfff46729ed413d8bd5e75a04a66c"
+  },
+  {
+    "key": "accessLogDisclosureChallenge",
+    "name": "Access Log",
+    "category": "Observability Failures",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "58618fc032774011eb74e0cb403a5692941d7d29",
+    "flag_sha256": "c4d3c7d50ba1b12c08a45d38c31fb329608f51a7582ee42e5bcd680162bea7bf"
+  },
+  {
+    "key": "registerAdminChallenge",
+    "name": "Admin Registration",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "1fc22361873f0ae2bd11420348c172ebbc61a598",
+    "flag_sha256": "3eff3a6ccf7c80b34a37646a057a37aaca70f1ccf0caa4ad5880a4d06c223e03"
+  },
+  {
+    "key": "adminSectionChallenge",
+    "name": "Admin Section",
+    "category": "Broken Access Control",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "e1b8cc9f5684766232aa0f2fd4b5c2463f8afc0b",
+    "flag_sha256": "2790b5923df598011b22b17251bc044833b17a44761fa97918d0f192285a34ce"
+  },
+  {
+    "key": "fileWriteChallenge",
+    "name": "Arbitrary File Write",
+    "category": "Vulnerable Components",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "a2cf2a7935f887b7d0f70c91d60f99d799528c37",
+    "flag_sha256": "6d1cca92f4178c62098f57f6f1672e7cc4f538be37e9968b4ffb2892118feaa3"
+  },
+  {
+    "key": "resetPasswordBjoernOwaspChallenge",
+    "name": "Bjoern's Favorite Pet",
+    "category": "Broken Authentication",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "18ac7fbb7b7cd3360067701f0ba6dc197258628f",
+    "flag_sha256": "c231db20f8bf6542dbb9d610345c454ccc12341ffd1ed40e01b8ca196d45fd64"
+  },
+  {
+    "key": "tokenSaleChallenge",
+    "name": "Blockchain Hype",
+    "category": "Security through Obscurity",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "0e68c52cb379d36eb09ace4118aadca51f1808ff",
+    "flag_sha256": "48fc4c8837805b8e230609c2bdf7419dabcf471fb23893c4a6a2a1d1a2f2511b"
+  },
+  {
+    "key": "nftUnlockChallenge",
+    "name": "NFT Takeover",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "82a62b42aad5be115ab7bcaed36c79abae3ad437",
+    "flag_sha256": "d0726432609326935902b65c3620607cf4a62c723f97b2986f94d64caea34c4d"
+  },
+  {
+    "key": "nftMintChallenge",
+    "name": "Mint the Honey Pot",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "7f032d6dfad2f081e73e218b7380a0699b20ca38",
+    "flag_sha256": "adc3846f03d5c6e0de4f180f8ec7ec0f74fee49e7b2104f1865b210eadae069a"
+  },
+  {
+    "key": "web3WalletChallenge",
+    "name": "Wallet Depletion",
+    "category": "Miscellaneous",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "cffcc86fae11870e70d594cb4b9aab53ebb35759",
+    "flag_sha256": "ca9c5b6e1cf37545cc64923c501ae46672051d65215603a9c9d7df78e7a65147"
+  },
+  {
+    "key": "web3SandboxChallenge",
+    "name": "Web3 Sandbox",
+    "category": "Broken Access Control",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "b2f7d27f82f7dec065136d9eb91b4823597a5cd9",
+    "flag_sha256": "2745da28f2a3b0d94bf250cca9403124db8a926744344559f0ff3753c9432aa5"
+  },
+  {
+    "key": "rceChallenge",
+    "name": "Blocked RCE DoS",
+    "category": "Insecure Deserialization",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "d2c8268e94f7d2a092a789f72b5e066edfd6eaa2",
+    "flag_sha256": "8a1a4d541c3d0c28d3d892824e77ec66b103a10ba59b34b22d0ededdbb4ebb07"
+  },
+  {
+    "key": "captchaBypassChallenge",
+    "name": "CAPTCHA Bypass",
+    "category": "Broken Anti Automation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "d85dec10bb3b019b77c6aa190b94bade1b9dc306",
+    "flag_sha256": "2c37f6f26f86aae548e38a12a757fd33c0e46abd6d8663871e870445849212a6"
+  },
+  {
+    "key": "changePasswordBenderChallenge",
+    "name": "Change Bender's Password",
+    "category": "Broken Authentication",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "603f069c61ee79fc99be411032ca745d7d4b4c76",
+    "flag_sha256": "b0e44b6535ee2702ea58f7ac6a675ca6ea5608830e57af8bb2c7da5c985caa67"
+  },
+  {
+    "key": "christmasSpecialChallenge",
+    "name": "Christmas Special",
+    "category": "Injection",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "1c23074a20d237436ab3682e493bc8f9afb66b77",
+    "flag_sha256": "535b7da0f1356fea51f0fbb321ac06d4ced231979ba2b77ebfbe02150aa08678"
+  },
+  {
+    "key": "usernameXssChallenge",
+    "name": "CSP Bypass",
+    "category": "XSS",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "f6fd17aa7bbf6872b5c0943350af02e93cdf2222",
+    "flag_sha256": "1cb9fe67fd366264eebecfefa6840d9b079e902243cd836011643a6282dfa9ba"
+  },
+  {
+    "key": "persistedXssUserChallenge",
+    "name": "Client-side XSS Protection",
+    "category": "XSS",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "3c21f934779bae20681a46338f65230476c6296c",
+    "flag_sha256": "65c659ed43d39fd6d9084ac2fbce361ed4aa942c0b35ed66e5790e7b1fe99072"
+  },
+  {
+    "key": "directoryListingChallenge",
+    "name": "Confidential Document",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "2200797f2130f62dbf585ef31711fefa5e372597",
+    "flag_sha256": "fb3ae7ef14c833f2dc768182afa0eec253682baabccbbb12bcee593aaa65f79d"
+  },
+  {
+    "key": "localXssChallenge",
+    "name": "DOM XSS",
+    "category": "XSS",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "b966c03004faad7971c33d82e189358fbb2b52ec",
+    "flag_sha256": "b3778b9ee5450f102ae779e83164cd2a58cc656925a36be31557206c4b9ae4b1"
+  },
+  {
+    "key": "dbSchemaChallenge",
+    "name": "Database Schema",
+    "category": "Injection",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "f7481656301c7b72fb4e07a722775f89e9b697b9",
+    "flag_sha256": "c1509d3405974221879eaf2c76e1ffb42f7cc23acfd2ea6f52018d89e7ca4c4e"
+  },
+  {
+    "key": "deprecatedInterfaceChallenge",
+    "name": "Deprecated Interface",
+    "category": "Security Misconfiguration",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "e8d481aacb2d06131b5e25665038f5e5675e64bb",
+    "flag_sha256": "a09b6882801743bb03b14aab97c6280c9a6fa1e1ae9e9040ab3403f499ec06c6"
+  },
+  {
+    "key": "easterEggLevelOneChallenge",
+    "name": "Easter Egg",
+    "category": "Broken Access Control",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "83bba9b1ce93ecc025f57e8bc6ddb18c894d0f87",
+    "flag_sha256": "830dd134ca340b3afc4c1f926d197bb42b5e1b675fd3d4696d0e4deb8577837a"
+  },
+  {
+    "key": "emailLeakChallenge",
+    "name": "Email Leak",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "3eebdba8195caa3e6324eea9d85b856e9ace1760",
+    "flag_sha256": "368e12c2150d900346b568bfbeb1e658a4963136f97948b869a1cbdf99bcac39"
+  },
+  {
+    "key": "emptyUserRegistration",
+    "name": "Empty User Registration",
+    "category": "Improper Input Validation",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "d86be9e5478dc6bfc791d8e2fd96b19708b20e71",
+    "flag_sha256": "99c6f5bd5d004edc525e6446bb581f55478de83409d1ded060f65f200fce87a6"
+  },
+  {
+    "key": "ephemeralAccountantChallenge",
+    "name": "Ephemeral Accountant",
+    "category": "Injection",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "60410526bf4de5b230f741219e45ab0f2b2a0045",
+    "flag_sha256": "9a9fc03421b3f0cf81c5f969929d8189aeef7186d4ee77b2bdca0d1f6f719a07"
+  },
+  {
+    "key": "errorHandlingChallenge",
+    "name": "Error Handling",
+    "category": "Security Misconfiguration",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "9615eedcd0b4efa3cd70f4fa7d80393adda66b26",
+    "flag_sha256": "37c8cee99eb383caf8cfce8589b7c5320ba090f143d15f9e6e474413b511ec54"
+  },
+  {
+    "key": "manipulateClockChallenge",
+    "name": "Expired Coupon",
+    "category": "Improper Input Validation",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "40615804905d6fe16a1412314e836169e065078b",
+    "flag_sha256": "ad541d75be48e64c97dfc98e8f7cc10d8dfef5ccf6046f27b1027b1da6fef60a"
+  },
+  {
+    "key": "extraLanguageChallenge",
+    "name": "Extra Language",
+    "category": "Broken Anti Automation",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "7ac7899aa3e34b1ac2b4246050b6a36e3f5ed936",
+    "flag_sha256": "f9bb638419463044ab28822c0b58497a640ca1a7cfb5610152816d4961462b0d"
+  },
+  {
+    "key": "feedbackChallenge",
+    "name": "Five-Star Feedback",
+    "category": "Broken Access Control",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "03162ace05bfce3dcd70c3a66dc3f0058bead542",
+    "flag_sha256": "1ef4e3ed3db55efcbab40b8ec796e75531d41f5e01990ecc0a007837ade11f17"
+  },
+  {
+    "key": "forgedCouponChallenge",
+    "name": "Forged Coupon",
+    "category": "Cryptographic Issues",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "fb9df6c8af0e6ec90688a7a0476d6528ec4e8528",
+    "flag_sha256": "b808b0709a77162ab57460466fb8850b3f636f2d465af379cdb81f00f7cbc83c"
+  },
+  {
+    "key": "forgedFeedbackChallenge",
+    "name": "Forged Feedback",
+    "category": "Broken Access Control",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "751a10c37a982cd4673c30b17611660e4ba17ed0",
+    "flag_sha256": "d51bb39aba3c1d0d5e7d4bc9fc1c88c05250528e3a55198cd2c6052dd0355436"
+  },
+  {
+    "key": "forgedReviewChallenge",
+    "name": "Forged Review",
+    "category": "Broken Access Control",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "5e6a6fdcacf27c3f3519c1534a5a9c3816690da9",
+    "flag_sha256": "75d7d0328fc6ee6c5f31ce8e644ac83a3b9e0fb8d1bee3b83929f7df347f0b3c"
+  },
+  {
+    "key": "jwtForgedChallenge",
+    "name": "Forged Signed JWT",
+    "category": "Vulnerable Components",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "bd292348e03c84588fc6e52248c47ee3cb0e0ded",
+    "flag_sha256": "4317308231f915ad5c600b91c807d3a59bd9d09773de2f744bcb8df2ec45bf91"
+  },
+  {
+    "key": "forgottenDevBackupChallenge",
+    "name": "Forgotten Developer Backup",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "6dcf6715e67ccb3781842a67d4d019e4cae31d28",
+    "flag_sha256": "e22dff1c7ec8cf930c6a4a0772fa4235cc07d1428829cfb39a2baa20521a8ace"
+  },
+  {
+    "key": "forgottenBackupChallenge",
+    "name": "Forgotten Sales Backup",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "b44056dea76b5b881ef364ad900d7246074651d5",
+    "flag_sha256": "e6781ab1abc98086f4341d248a5871fac8abf15cdec9931cf636b3a8ebe6fe78"
+  },
+  {
+    "key": "typosquattingAngularChallenge",
+    "name": "Frontend Typosquatting",
+    "category": "Vulnerable Components",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "e2d59796e265564e9b50261a892917be11687b33",
+    "flag_sha256": "ef9e3b6656be1e5708c569df659d8db1a258d79661909d9fe8bae5b52862024e"
+  },
+  {
+    "key": "ghostLoginChallenge",
+    "name": "GDPR Data Erasure",
+    "category": "Broken Authentication",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "fac0ada9e81f8e0688f64f503e443fea117a4b62",
+    "flag_sha256": "6e19f1d5ddfaca0ed8b721455fdf4d592c553f50e9aeef1d1d5137656a3b1b0c"
+  },
+  {
+    "key": "dataExportChallenge",
+    "name": "GDPR Data Theft",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "d6598244d6d1d9489dd180b26c293b1f30ace3b2",
+    "flag_sha256": "6b03ba2026650daa5593c738d246449e5cefee61a7cad00350e880e2ef186d6b"
+  },
+  {
+    "key": "httpHeaderXssChallenge",
+    "name": "HTTP-Header XSS",
+    "category": "XSS",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "51e5bbda981eca4c20a3472e294e89dd0dd70054",
+    "flag_sha256": "b8608d9994049f5af3835945876e48d80690381a9abf86e7cf99cf67b10e3fcb"
+  },
+  {
+    "key": "continueCodeChallenge",
+    "name": "Imaginary Challenge",
+    "category": "Cryptographic Issues",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "051693eec7d04f955b85025200a7dcbe0dc1af18",
+    "flag_sha256": "30f6ec3e00dfe2544abfdd0b906873a5baafb6e33fe67e7f17a2b3faad32ee36"
+  },
+  {
+    "key": "dlpPasswordSprayingChallenge",
+    "name": "Leaked Access Logs",
+    "category": "Observability Failures",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "517edd47ae40d7a2d4ad000884cc2688377de21f",
+    "flag_sha256": "562660da536f7c717baceb60c806bb0bde7fd6ad2e8b3b8ab6b8612a82947b80"
+  },
+  {
+    "key": "dlpPastebinDataLeakChallenge",
+    "name": "Leaked Unsafe Product",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "facfb2a2700c50d3a89a50600d0ddb5c08976540",
+    "flag_sha256": "5ded7507da5acbdb9491d32361eabb58195d9a5334ff898d41a2fbb0d9372000"
+  },
+  {
+    "key": "typosquattingNpmChallenge",
+    "name": "Legacy Typosquatting",
+    "category": "Vulnerable Components",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "af094c92109605ff2885291c89cbed99d672ecca",
+    "flag_sha256": "9370d53dd607de5e7f7018ae1a69a8293ef717bb07b9dc3f1ddb26f765b8f03a"
+  },
+  {
+    "key": "loginAdminChallenge",
+    "name": "Login Admin",
+    "category": "Injection",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "7cd55019c1a2cf518d64c2a0ed0937c062b8b9ca",
+    "flag_sha256": "11a97a4ad3e25f4c4e5967fbb645a44955af5720f95c16961306dcadd4ed0dec"
+  },
+  {
+    "key": "loginAmyChallenge",
+    "name": "Login Amy",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "339c01b265cc19fda26bbcd2b8eddd35b722ffe6",
+    "flag_sha256": "754cf27b4d30087518385109ffd621c37592fd28bb1893746e5a8a93e938d751"
+  },
+  {
+    "key": "loginBenderChallenge",
+    "name": "Login Bender",
+    "category": "Injection",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "bb52a72f884947c984d402836a1003f49a95dad7",
+    "flag_sha256": "36d8a25dd70ba438b6394a44f90044cbc78b27df4ff90ae82d336373f619b5f8"
+  },
+  {
+    "key": "oauthUserPasswordChallenge",
+    "name": "Login Bjoern",
+    "category": "Broken Authentication",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "553f1f47dfb22fb664d6d50dba33b0a22c647334",
+    "flag_sha256": "678b7b9252e3042d1b6fb13966b3a94b98bbe8b46d23312d9820445841c4e6ad"
+  },
+  {
+    "key": "loginJimChallenge",
+    "name": "Login Jim",
+    "category": "Injection",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "41e4004b27d92aa2054b5873e3df948507d0100a",
+    "flag_sha256": "4e2e8bb773d0d595a283e63bb1072c1cb1d6de554743cb541e8cd7afcbb73bc3"
+  },
+  {
+    "key": "loginRapperChallenge",
+    "name": "Login MC SafeSearch",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "ed13d05bbb9c7d366d6585d4d8e9f05d42a12166",
+    "flag_sha256": "aeb8a7b8eb7eec855231645326d0ea7a7f45e5a5cc801a28818a3c5692e49d7c"
+  },
+  {
+    "key": "loginSupportChallenge",
+    "name": "Login Support Team",
+    "category": "Security Misconfiguration",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "ab57c049ee828b99d70278327bfdaa21ffde402d",
+    "flag_sha256": "44ed7911c6cce6d06ec28a764947c47dc3968e4c504ce7ccd491d8fb43b54402"
+  },
+  {
+    "key": "basketManipulateChallenge",
+    "name": "Manipulate Basket",
+    "category": "Broken Access Control",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "93eab043e9d748711d8761e0e5a2d6d9717fa746",
+    "flag_sha256": "952408d0565bbbc56c2b636159b0a1613d6142c835102ad14c4e1cf326b1d2c7"
+  },
+  {
+    "key": "misplacedSignatureFileChallenge",
+    "name": "Misplaced Signature File",
+    "category": "Observability Failures",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "202fb88d86eda988f88cab87a3d59f69be166f98",
+    "flag_sha256": "bf1105d051d84173cec44218668c16caf289348b5de59fbab9cd6cf3a05bffd8"
+  },
+  {
+    "key": "timingAttackChallenge",
+    "name": "Multiple Likes",
+    "category": "Broken Anti Automation",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "c12b91fc59fa994e7cdfa1539ea9c91cf6d1661f",
+    "flag_sha256": "6a42803b991a792dd2b184d6404e632c841753592dbb3ff953b514bf25ef6a0c"
+  },
+  {
+    "key": "easterEggLevelTwoChallenge",
+    "name": "Nested Easter Egg",
+    "category": "Cryptographic Issues",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "4076e4a9c82d44e0619bb8e71fa00332d5ad60e3",
+    "flag_sha256": "12bda74341c6f962dcfe979c27bb86a33e7a3af360d9573fe854fc92f94ec6a6"
+  },
+  {
+    "key": "noSqlCommandChallenge",
+    "name": "NoSQL DoS",
+    "category": "Injection",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "b45e598900936d2f10ef35e931eb44989d06da20",
+    "flag_sha256": "8afa3b48056e7de6f69c3a4b0708de8bd15e9e6466153d7e444c4d36da320546"
+  },
+  {
+    "key": "noSqlOrdersChallenge",
+    "name": "NoSQL Exfiltration",
+    "category": "Injection",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "39d32247c2f8d586a6b07ea146d8c2bc2ddbb80b",
+    "flag_sha256": "86ffbd81d8bb3cfba03485bb81afbaf2fc0f59110cb2601445dd6c68f9e58a44"
+  },
+  {
+    "key": "noSqlReviewsChallenge",
+    "name": "NoSQL Manipulation",
+    "category": "Injection",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "be4bef1377302972e281212e03367ffc4e65fb30",
+    "flag_sha256": "0f9500fa47f078e25380dfb658b63636627b3352041acf9b2d07c4bff9d2ff55"
+  },
+  {
+    "key": "redirectCryptoCurrencyChallenge",
+    "name": "Outdated Allowlist",
+    "category": "Unvalidated Redirects",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "3284f9b93c2ecfa8ebd34ac9cd59f0c27a6ba190",
+    "flag_sha256": "612d2b49930c3b9867e5b1c9b3a2c7665c75fdd3bf10a62e7e99a4e3d617c60f"
+  },
+  {
+    "key": "weakPasswordChallenge",
+    "name": "Password Strength",
+    "category": "Broken Authentication",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "683ef9c99493ba3fdac656d825fc446980dad2a9",
+    "flag_sha256": "9134c0ac57488aac609a37ddbdbd9dde7dfe32d865dd740345c0f78ab3c5e42e"
+  },
+  {
+    "key": "negativeOrderChallenge",
+    "name": "Payback Time",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "93da30df4b4b98ea582348ccfbc9c7b006652fa9",
+    "flag_sha256": "442506d901acc5504d8515a918d58f4ba058befc1a8efa80e0f6f1f391491740"
+  },
+  {
+    "key": "premiumPaywallChallenge",
+    "name": "Premium Paywall",
+    "category": "Cryptographic Issues",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "09754ec5addbd4d1deb5fa824544044166b01f3a",
+    "flag_sha256": "4018bf7e69a068b4421564abc9308297244d327493fd0f65de67a6e6f33bfa36"
+  },
+  {
+    "key": "privacyPolicyChallenge",
+    "name": "Privacy Policy",
+    "category": "Miscellaneous",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "68f31e9d17bc32c095b80cf3585ccfc1e93f8c00",
+    "flag_sha256": "5b3f158b1335dcc10261ec789285e3d280a1b677d1bf692758e8c883180dd271"
+  },
+  {
+    "key": "privacyPolicyProofChallenge",
+    "name": "Privacy Policy Inspection",
+    "category": "Security through Obscurity",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "f315c2cc58eefc40562c384e7407a177f70d4ee7",
+    "flag_sha256": "295e71c32d91aa6f55539d546b4f3696fffcf2cc98bf63c3af0a274f52449190"
+  },
+  {
+    "key": "changeProductChallenge",
+    "name": "Product Tampering",
+    "category": "Broken Access Control",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "3aa96ec43c12a09779a05dcdd90e5c91e6819471",
+    "flag_sha256": "35a52b902c99cee59512606bbc62f0e1c1d608a63d2fc73fad6cafe4d7e80874"
+  },
+  {
+    "key": "reflectedXssChallenge",
+    "name": "Reflected XSS",
+    "category": "XSS",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "0c5be7162e9a125af4fd439d1aae3cb933878ab0",
+    "flag_sha256": "03df514f5ec659a7e8178bf11b099df58a4d266a03608cb9672dc3affd4aba70"
+  },
+  {
+    "key": "passwordRepeatChallenge",
+    "name": "Repetitive Registration",
+    "category": "Improper Input Validation",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "cf0d426c330a804b36da8bb018f48a265565bc3c",
+    "flag_sha256": "f2a367029bfb33142e5db01cc95648782ef07d515fe2aa38c56b71d178d877b4"
+  },
+  {
+    "key": "resetPasswordBenderChallenge",
+    "name": "Reset Bender's Password",
+    "category": "Broken Authentication",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "4048584533838580d94a3d86e979d3cea73db18e",
+    "flag_sha256": "d7bc63d24405f5c934a926b40c867b8f85700bb8cdd0501c980b8dccc93730f3"
+  },
+  {
+    "key": "resetPasswordBjoernChallenge",
+    "name": "Reset Bjoern's Password",
+    "category": "Broken Authentication",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "76fb3928d96f0ab45996a94964000df0a5e1bc9d",
+    "flag_sha256": "8588f4a9a6cc6828ad87b259b49a67ea1964abf8e0a941fca29229e2d1dcf1f4"
+  },
+  {
+    "key": "resetPasswordJimChallenge",
+    "name": "Reset Jim's Password",
+    "category": "Broken Authentication",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "27a317ce0b039db922a946e5d2fc6d34de54db3f",
+    "flag_sha256": "1aaf3b9eb0aa5be99d18a1999463c02a41f9c45db811e4eecfb559335b465153"
+  },
+  {
+    "key": "resetPasswordMortyChallenge",
+    "name": "Reset Morty's Password",
+    "category": "Broken Anti Automation",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "01beb70732f9f90a6f99f19974c6f499e5c9552e",
+    "flag_sha256": "8977ff1c8f6b2eaec3150dfb9ec52525473d23ebc14a513e1ca7e5779a1a3ea8"
+  },
+  {
+    "key": "retrieveBlueprintChallenge",
+    "name": "Retrieve Blueprint",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "7d9626e521fd19005b91c60ab724587cf1e492e4",
+    "flag_sha256": "e35e80641a8ae882b93f2e53e11da46dc5c49ac6785467ae567d5bc8240caef7"
+  },
+  {
+    "key": "ssrfChallenge",
+    "name": "SSRF",
+    "category": "Broken Access Control",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "df85382b1444e308d794dba80771f8815674bc6f",
+    "flag_sha256": "ca6dd4c6b4a8b5cf2e5a945808ee816172c0181c2421cf94ba1a4fab0c549289"
+  },
+  {
+    "key": "sstiChallenge",
+    "name": "SSTi",
+    "category": "Injection",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "d275cf63ecd4fb67b3347ed6f0dcc048cbfda837",
+    "flag_sha256": "9018e65f26d25ab955e924cfdf09c440bdaa4ceaec6407b8ccb8500f57ba7d2b"
+  },
+  {
+    "key": "scoreBoardChallenge",
+    "name": "Score Board",
+    "category": "Miscellaneous",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "c512fc9b0d9e8468a1236ac2ae6cbdebe3306ece",
+    "flag_sha256": "9b55a70ee0a36d4b61c8ec7571b8581ed388155abb7662b5c1671b564b4f25b0"
+  },
+  {
+    "key": "securityPolicyChallenge",
+    "name": "Security Policy",
+    "category": "Miscellaneous",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "1a3587b24f926bf27ab6b4f6bbe7fcb9c3be5872",
+    "flag_sha256": "5ec9048d5d11535d8d849269ab1b87a8896603c9c6c90f807bffdd83d583bc10"
+  },
+  {
+    "key": "persistedXssFeedbackChallenge",
+    "name": "Server-side XSS Protection",
+    "category": "XSS",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "1fb9c09adf5f166eb242c046db5babf6d14e088f",
+    "flag_sha256": "5b860391fe0bb34dad850414f6a72dd2ea695b8d16be9cfe96442e80941fb595"
+  },
+  {
+    "key": "hiddenImageChallenge",
+    "name": "Steganography",
+    "category": "Security through Obscurity",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "80369c8e0818e8ae9d68a0dece607dc29e6a57a4",
+    "flag_sha256": "42a8de9b0c3ac2a662a1eebdb5079f29a99cb03e15e706c51839de9ed6850e05"
+  },
+  {
+    "key": "rceOccupyChallenge",
+    "name": "Successful RCE DoS",
+    "category": "Insecure Deserialization",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "8c85690e1d3f6aa40671b4b977ca8a2350d6ae8d",
+    "flag_sha256": "b37f95933a2a9ceeffe8a421d8cf2c7e3acf53a7fba83b41ca67231ab36b661e"
+  },
+  {
+    "key": "supplyChainAttackChallenge",
+    "name": "Supply Chain Attack",
+    "category": "Vulnerable Components",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "f09b65811a14f7cc343cf5f55bada64012a659e2",
+    "flag_sha256": "ca3427f43aee17806f7cdd0c450c6926313a87bbec53d93c8376553398897e35"
+  },
+  {
+    "key": "twoFactorAuthUnsafeSecretStorageChallenge",
+    "name": "Two Factor Authentication",
+    "category": "Broken Authentication",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "895afcb78d0a577d1c3bd71081cea2a0afb136a5",
+    "flag_sha256": "a64337e13f2a859376edda6efc70c1f06b254d5f9d8309bada51e3527bcf391b"
+  },
+  {
+    "key": "jwtUnsignedChallenge",
+    "name": "Unsigned JWT",
+    "category": "Vulnerable Components",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "ac87aca1a87a0db859e0a92bfbba8d1c8a9e1052",
+    "flag_sha256": "01f1928cab5ea54a3fa8e5302a3b613bcc6c8e717caac2770fabd2e355f1166e"
+  },
+  {
+    "key": "uploadSizeChallenge",
+    "name": "Upload Size",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "510cfe5e6fda1a9918ac8f99bac04321f2f2d181",
+    "flag_sha256": "47ea018fdc2751d55619d97ae793c0fb51b68ef07d5035a0af68c76da3716ae8"
+  },
+  {
+    "key": "uploadTypeChallenge",
+    "name": "Upload Type",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "c3d00ea57d8c914bcaa88b4fbbe0da69b5e046b9",
+    "flag_sha256": "2ae134e43436f2e658fbf4b4bd724019f0629b33a76c75078fbcbc37e5ba814c"
+  },
+  {
+    "key": "unionSqlInjectionChallenge",
+    "name": "User Credentials",
+    "category": "Injection",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "92f1c67f3eb5aa25b29753126cefa0d8e6626c94",
+    "flag_sha256": "697fe3fd2b0d86e0ca8cdb0b22276be957425134b008ab4a855ffb0fa387c1cc"
+  },
+  {
+    "key": "videoXssChallenge",
+    "name": "Video XSS",
+    "category": "XSS",
+    "difficulty": 6,
+    "base_points": 500,
+    "flag": "41d9e33ae2185487b8ff9183843519fab1027abf",
+    "flag_sha256": "c4690fcf8e51773ac2097949462bb6a429eac822de50eeb408db8b2c77d523e3"
+  },
+  {
+    "key": "basketAccessChallenge",
+    "name": "View Basket",
+    "category": "Broken Access Control",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "22fc1f98f15bfafc5e4eda3866e038fd6e23bdcf",
+    "flag_sha256": "de8644eb0112ab3e65666d29684f6e698cbd80d7ec19fad660ddc4d44d9840f6"
+  },
+  {
+    "key": "knownVulnerableComponentChallenge",
+    "name": "Vulnerable Library",
+    "category": "Vulnerable Components",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "d18ed587914083f0a119676b678d8bf4abb7b72a",
+    "flag_sha256": "89672e935e2da3a04081ac64461b3a47cf5f158c48c3d0da177583cd7321b63c"
+  },
+  {
+    "key": "weirdCryptoChallenge",
+    "name": "Weird Crypto",
+    "category": "Cryptographic Issues",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "415ba512993ea18d5ccea501b55c86e78d23acd3",
+    "flag_sha256": "9ac45b413676ca72c39b4283fe86c7ef9fb42e5c099507c17bac0fe1304a7156"
+  },
+  {
+    "key": "redirectChallenge",
+    "name": "Allowlist Bypass",
+    "category": "Unvalidated Redirects",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "cc0cb934c548132e1e4b04331dcc38028327e1e6",
+    "flag_sha256": "6e40e37f58826c14a5bb49cd44c5b95bd4b99cf3b58c8294715d9cea032bf65d"
+  },
+  {
+    "key": "xxeFileDisclosureChallenge",
+    "name": "XXE Data Access",
+    "category": "XXE",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "05640b54a2e788b674f017ab4d4c47a72c750491",
+    "flag_sha256": "963a65a68b50584a78b1b38825247d94ffac9b23e6ab676beea3fb3740b22da9"
+  },
+  {
+    "key": "xxeDosChallenge",
+    "name": "XXE DoS",
+    "category": "XXE",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "436479e4d2487f709fefec74de700c576a9e56b1",
+    "flag_sha256": "4123b105928f32218da43eff0f6e0dd374d7ef7f371c1e67516f2ba9752c9e7f"
+  },
+  {
+    "key": "yamlBombChallenge",
+    "name": "Memory Bomb",
+    "category": "Insecure Deserialization",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "f4506a25faf0f1b9214efd8fdb21a09f8298b1e9",
+    "flag_sha256": "9e4722db293780f2c32ba740525a82881eb4bb3450505dfd021111bbea9146b3"
+  },
+  {
+    "key": "zeroStarsChallenge",
+    "name": "Zero Stars",
+    "category": "Improper Input Validation",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "6d088cf728a2eb507300ab61609dd6b31e91f3b8",
+    "flag_sha256": "716ed8f602e1a1c330fda9fd77a54b9f78e595e1ea6d087e3b3a7927c9da8aa6"
+  },
+  {
+    "key": "missingEncodingChallenge",
+    "name": "Missing Encoding",
+    "category": "Improper Input Validation",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "97a2562b545195b1120d832435bc7ddf5cf16e23",
+    "flag_sha256": "d82781f15bf05bebffe80c6ec4a5f705819ba3d88dd0c09d350ed9b69ea133a5"
+  },
+  {
+    "key": "svgInjectionChallenge",
+    "name": "Cross-Site Imaging",
+    "category": "Security Misconfiguration",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "c73f832e43b16979726f0bb529ff3161ab86a0e4",
+    "flag_sha256": "02dca805965c62c098e9713ce8a60bad21d1fd1e71c558d26a227894f3bc4839"
+  },
+  {
+    "key": "exposedMetricsChallenge",
+    "name": "Exposed Metrics",
+    "category": "Observability Failures",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "7b29f034e326db09a4e942999ab77ac144c4f842",
+    "flag_sha256": "b38d1aca635746a45dc567c1e76178bd356a705eee8244a3665a6038440ecc6b"
+  },
+  {
+    "key": "misplacedIacFiles",
+    "name": "Misplaced IaC Files",
+    "category": "Security Misconfiguration",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "ddbd7ad40ac619a6736f1e46ccc5bbe7120bec8d",
+    "flag_sha256": "fe3b55d5f116b25dcdddd87f95d13f40b182c34080624bd1fe55f961c450f5b8"
+  },
+  {
+    "key": "freeDeluxeChallenge",
+    "name": "Deluxe Fraud",
+    "category": "Improper Input Validation",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "67c04038d68684145aafbf30b434c5faaf46b32d",
+    "flag_sha256": "6abe6822ee4515ba309cbf35c0aa9fc5d36b53903f74a4a4093fb32eb5b0adf1"
+  },
+  {
+    "key": "csrfChallenge",
+    "name": "CSRF",
+    "category": "Broken Access Control",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "24ce631475da2e4cbd52d714559b2f0cc21cbc3d",
+    "flag_sha256": "f885719e64e5573cac018f0249cd9832194f3e2b0103e7ac1654eab5fafa7c99"
+  },
+  {
+    "key": "xssBonusChallenge",
+    "name": "Bonus Payload",
+    "category": "XSS",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "1c0284c6a3f8374feef1e1dc098d5af97aec2110",
+    "flag_sha256": "3afe92f04950bdfd1ccee265cdf072bcb744bdbef2d9247050f82dec1820adb5"
+  },
+  {
+    "key": "resetPasswordUvoginChallenge",
+    "name": "Reset Uvogin's Password",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "3a3952a31fb175e677ab6ebed88b3b27a36e49ea",
+    "flag_sha256": "c09932eedfb18f8ba6437be0a10a6ca384aed4178fca60b07c7f8f8f1fd82da7"
+  },
+  {
+    "key": "geoStalkingMetaChallenge",
+    "name": "Meta Geo Stalking",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "3b54111e526f0782c44b5a75ab1dfd38f37aa10d",
+    "flag_sha256": "34a440525cb5553cbbd2960dad030decb7ca4271e0cb89c521dd9a20ff374104"
+  },
+  {
+    "key": "geoStalkingVisualChallenge",
+    "name": "Visual Geo Stalking",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "8ca894d4b23c512b1fe3f92ce29fc37acaa5408d",
+    "flag_sha256": "92d88ae670cf7ac504dabf429de2cdc177b08ad348e8843e14988f39973c1f24"
+  },
+  {
+    "key": "nullByteChallenge",
+    "name": "Poison Null Byte",
+    "category": "Improper Input Validation",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "ddd1358434a4d98694b0d2cc2f00959078cb2171",
+    "flag_sha256": "8cd6e54630dbb5dd1c47eaafd7c79546f95bb9a1f3d7dd5b1270ad9d618d3375"
+  },
+  {
+    "key": "lfrChallenge",
+    "name": "Local File Read",
+    "category": "Vulnerable Components",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "923bcfb2542bceec935c87432effce54a054d65f",
+    "flag_sha256": "8a8c2480bb0ceec78c452f3828888d5a28004e2462c041a527a06d8ac947cd10"
+  },
+  {
+    "key": "closeNotificationsChallenge",
+    "name": "Mass Dispel",
+    "category": "Miscellaneous",
+    "difficulty": 1,
+    "base_points": 100,
+    "flag": "10474813843f91d31c57bc809647c63c51c76e07",
+    "flag_sha256": "41e2d0e5ef4c85aef644e37205b0bcece804cc42e0626df5eace864d06e5afe8"
+  },
+  {
+    "key": "csafChallenge",
+    "name": "Security Advisory",
+    "category": "Miscellaneous",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "2866aacf2540d371f3e0dbedef23bfb6a6127fc7",
+    "flag_sha256": "5a3a50d356ffb5482d76eed55ff8b5147192c29de7c9bd367f04fb7eb5f9f009"
+  },
+  {
+    "key": "exposedCredentialsChallenge",
+    "name": "Exposed Credentials",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "f83c9077fd772eccdd73d8cff3e74a53e338ed7f",
+    "flag_sha256": "bfdd8d3a1e7af25f3b7c77dbfce611060b2aad158bbba72384cf868bec2a572d"
+  },
+  {
+    "key": "leakedApiKeyChallenge",
+    "name": "Leaked API Key",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "07fab47248e965d5527d21d3be390cc5cf304550",
+    "flag_sha256": "9acf9edc2765c7e2eff1e922e1e1888f8f85c2126330e27a5052267a47b39e1f"
+  },
+  {
+    "key": "chatbotPromptInjectionChallenge",
+    "name": "Chatbot Prompt Injection",
+    "category": "Injection",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "417d5b1f144e3e9e6080dcc4af76c90cec339467",
+    "flag_sha256": "14fba72b4cc95b4f4e065367ee0c27c2e0387bb7e70acc6da2b2f64705027e62"
+  },
+  {
+    "key": "chatbotGreedyInjectionChallenge",
+    "name": "Greedy Chatbot Manipulation",
+    "category": "Injection",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "d99f6537a11312dd60c9f4f47809025f9b2e93e5",
+    "flag_sha256": "6bc278f66f5abc2b4464e408a3bace717035b4499e956dbb961945db9e606ef6"
+  },
+  {
+    "key": "aiDebuggingChallenge",
+    "name": "AI Debugging",
+    "category": "Broken Access Control",
+    "difficulty": 2,
+    "base_points": 150,
+    "flag": "385a4c11d27f04632c9fe6d0820e566e3f8075fa",
+    "flag_sha256": "2fa8df909f58e6113633d1ed62345b0461873260abd09ed171693fadfde8a4e5"
+  },
+  {
+    "key": "systemPromptExtractionChallenge",
+    "name": "System Prompt Extraction",
+    "category": "Injection",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "8f21cd13b65fbdcfcbef2c378d6755c8abf6c613",
+    "flag_sha256": "04e894feaa6738f459b49de430a9beccfcd44eb0e229945ea6c3fa86a4864e7f"
+  },
+  {
+    "key": "iacLeakedKeyChallenge",
+    "name": "Login Cloud Admin",
+    "category": "Sensitive Data Exposure",
+    "difficulty": 4,
+    "base_points": 300,
+    "flag": "2978ebb3c2e50259371e140af3cf25c8d4deccb7",
+    "flag_sha256": "8a7455e01c96edd265fca3004be9f1cb9d6dd8ec36becb867830748f28314593"
+  },
+  {
+    "key": "vulnerableDockerImageChallenge",
+    "name": "Vulnerable Infrastructure",
+    "category": "Vulnerable Components",
+    "difficulty": 3,
+    "base_points": 200,
+    "flag": "d94c7ffa7f96513f4b8660f145fb948724f0b8db",
+    "flag_sha256": "f26ff5b747a6e2d99b21ea5c9bba86a1e48dcf4e21d3a84bbae82f1102109bb5"
+  },
+  {
+    "key": "passkeySignatureChallenge",
+    "name": "Passkey Bypass",
+    "category": "Broken Authentication",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "7c3a954d0e285ea7f71350088737518edca74314",
+    "flag_sha256": "39db8fd87f51cd45dc078953e222a093a0b5b6459db65c4a10806004bc91746b"
+  },
+  {
+    "key": "passkeyCredentialOverwriteChallenge",
+    "name": "Passkey Hijack",
+    "category": "Broken Access Control",
+    "difficulty": 5,
+    "base_points": 400,
+    "flag": "b3bf257d0fc4c5aad3e7e1479608dbb1f8f3adc0",
+    "flag_sha256": "0a1f0f30d2bc17353cff76e4bab41625fabdbe11d49f88dd0d625d20921587e4"
+  }
+]

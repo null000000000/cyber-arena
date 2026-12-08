@@ -154,6 +154,71 @@
       </div>
     </div>
 
+    <!-- Instructor Final Assessment Scorecard & 3 Competition Awards (F07 + F08) -->
+    <div id="final-assessment" class="card card-glow-purple" style="margin-bottom:18px;">
+      <div class="flex-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <div class="card-title" style="margin-bottom:0;">Purple Team Final Assessment &amp; Competition Awards (40% Competition + 60% Assessment)</div>
+        <span class="pill pill-purple">INSTRUCTOR SCORECARD · 3 INDEPENDENT TEAMS</span>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:14px;">
+        <div class="kpi-card card-glow-amber">
+          <span class="kpi-label">Arena Champion (Highest Competition)</span>
+          <span class="kpi-value" style="color:var(--amber);font-size:1.1rem;">{{ purple_awards.arena_champion.purple_name if purple_awards and purple_awards.arena_champion else '—' }}</span>
+          <span class="kpi-sub">{{ (purple_awards.arena_champion.competition_score ~ ' pts (' ~ purple_awards.arena_champion.normalized_competition ~ '/100)') if purple_awards and purple_awards.arena_champion else 'No competition points yet' }}</span>
+        </div>
+        <div class="kpi-card card-glow-blue">
+          <span class="kpi-label">Best Security Analysis (Highest Assessment)</span>
+          <span class="kpi-value" style="color:var(--cyan);font-size:1.1rem;">{{ purple_awards.best_security_analysis.purple_name if purple_awards and purple_awards.best_security_analysis else '—' }}</span>
+          <span class="kpi-sub">{{ (purple_awards.best_security_analysis.assessment_total ~ '/100') if purple_awards and purple_awards.best_security_analysis else 'Pending grading' }}</span>
+        </div>
+        <div class="kpi-card card-glow-green">
+          <span class="kpi-label">Best Purple Team (40% Comp + 60% Assess)</span>
+          <span class="kpi-value" style="color:var(--matrix);font-size:1.1rem;">{{ purple_awards.best_purple_team.purple_name if purple_awards and purple_awards.best_purple_team else '—' }}</span>
+          <span class="kpi-sub">{{ (purple_awards.best_purple_team.final_score ~ '/100 Final') if purple_awards and purple_awards.best_purple_team else 'Pending final scores' }}</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+        {% for pt in purple_leaderboard %}
+        <form method="POST" action="/doctor/assessment/save" class="tier-card" style="padding:14px;display:flex;flex-direction:column;gap:8px;">
+          <input type="hidden" name="scenario_id" value="{{ pt.scenario_id }}">
+          <div class="flex-between">
+            <strong>#{{ pt.rank }} {{ pt.purple_name }}</strong>
+            <span class="pill {{ 'pill-green' if pt.is_finalized else 'pill-amber' }}">{{ 'FINALIZED' if pt.is_finalized else 'DRAFT' }}</span>
+          </div>
+          <div class="muted" style="font-size:0.8rem;">
+            {{ pt.scenario_name }} · Shared Comp: <strong style="color:var(--matrix);">{{ pt.competition_score }} pts</strong> ({{ pt.normalized_competition }}/100) · Flags: {{ pt.flags_captured }}/{{ pt.total_flags }} · SOC: {{ pt.verified_remediations }}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <label style="font-size:0.78rem;">Report (/50)
+              <input type="number" name="report_score" min="0" max="50" step="0.5" value="{{ pt.report_score }}" required style="width:100%;margin-top:4px;">
+            </label>
+            <label style="font-size:0.78rem;">Pres. (/30)
+              <input type="number" name="presentation_score" min="0" max="30" step="0.5" value="{{ pt.presentation_score }}" required style="width:100%;margin-top:4px;">
+            </label>
+            <label style="font-size:0.78rem;">Q&amp;A (/20)
+              <input type="number" name="qa_score" min="0" max="20" step="0.5" value="{{ pt.qa_score }}" required style="width:100%;margin-top:4px;">
+            </label>
+          </div>
+          <label style="font-size:0.78rem;">Instructor Notes / Feedback
+            <textarea name="instructor_notes" rows="2" placeholder="Technical feedback for {{ pt.purple_name }}..." style="width:100%;margin-top:4px;">{{ pt.instructor_notes }}</textarea>
+          </label>
+          <div class="flex-between" style="font-size:0.82rem;padding:6px 8px;background:rgba(15,23,42,0.6);border-radius:6px;">
+            <span>Assess: <strong>{{ pt.assessment_total }}/100</strong></span>
+            <span>Final (40/60): <strong style="color:var(--amber);">{{ pt.final_score }}/100</strong></span>
+          </div>
+          <div class="flex-between" style="align-items:center;">
+            <label style="font-size:0.8rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" name="is_finalized" value="1" {% if pt.is_finalized %}checked{% endif %}> Mark Finalized
+            </label>
+            <button type="submit" class="btn btn-sm btn-primary">Save Scorecard</button>
+          </div>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+
     <div class="grid-2">
       <!-- Red & Blue Split -->
       <div class="card card-glow-red">
@@ -172,7 +237,7 @@
                 <td>{{ p.username }}</td>
                 <td class="mono" style="color:var(--matrix);">{{ p.score }}</td>
                 <td class="mono">{{ p.flags_solved }}/{{ p.total_missions }}</td>
-                <td class="mono">-{{ p.hint_cost }}</td>
+                <td class="mono">{% if (p.hint_cost or 0) > 0 %}-{{ p.hint_cost }}{% else %}0{% endif %}</td>
                 <td>{% if p.completed %}<span class="pill pill-green">FINISHED</span>{% else %}<span class="pill">ACTIVE</span>{% endif %}</td>
               </tr>
               {% endfor %}
@@ -303,7 +368,7 @@
             {% for m in missions if m.is_active %}
             <tr>
               <td><strong>{{ m.title }}</strong><div class="muted">{{ m.target_name }} · {{ m.service }}</div></td>
-              <td>{{ m.difficulty|upper }}</td><td class="mono">{{ m.points }}</td><td class="mono">-{{ m.hint_cost }}</td><td class="mono">{{ m.mitre_id }}</td>
+              <td>{{ m.difficulty|upper }}</td><td class="mono">{{ m.points }}</td><td class="mono">{% if (m.hint_cost or 0) > 0 %}-{{ m.hint_cost }}{% else %}0{% endif %}</td><td class="mono">{{ m.mitre_id }}</td>
               <td><form method="post" action="/doctor/missions/delete"><input type="hidden" name="mission_id" value="{{ m.id }}" /><button class="btn btn-sm btn-red">Archive</button></form></td>
             </tr>
             {% else %}
@@ -327,6 +392,30 @@
     <div class="card card-glow-blue">
       <div class="card-title">Blue Team SOC Evidence Review Queue (100% Squad Consensus Reached)</div>
       <p class="muted" style="margin-bottom:14px;">Only submissions unanimously approved by all active Blue Team members enter this queue. You may accept the decayed tier estimate, adjust points up/down (`+/-`), or decide whether an alternate solution revokes prior points for the same problem.</p>
+      {% if awaiting_soc_reports %}
+      <div class="card card-glow-amber" style="margin-bottom:18px;">
+        <div class="card-title">AFK Escape Hatch — Reports Awaiting Blue Team Consensus ({{ awaiting_soc_reports|length }})</div>
+        <p class="muted" style="margin-bottom:12px;">Use <strong>Force-Promote to Review</strong> ONLY if a Blue teammate disconnected/AFK. Force-Promote moves the report into <code>PENDING</code> for your manual review — it NEVER auto-approves or awards points.</p>
+        <div style="display:grid;gap:10px;">
+          {% for ar in awaiting_soc_reports %}
+          <div class="tier-card">
+            <div class="flex-between" style="margin-bottom:6px;">
+              <div>
+                <span class="pill pill-blue">{{ ar.team_name }} ({{ ar.scenario_name }})</span>
+                <span class="pill pill-purple">{{ ar.approvals_count }}/{{ ar.active_member_count }} Agreed</span>
+                <strong>{{ ar.service_name }}</strong>
+              </div>
+              <span class="muted mono" style="font-size:11px;">by {{ ar.username }} · {{ ar.created_at }}</span>
+            </div>
+            <form method="post" action="/doctor/soc-reports/{{ ar.id }}/force-promote" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="text" name="reason" value="Admin AFK consensus override" placeholder="Reason for override..." style="flex:1;min-width:180px;margin:0;" required />
+              <button type="submit" class="btn btn-sm btn-amber">Force-Promote to Review</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
       <div style="display:grid;gap:14px;">
         {% for sr in soc_reports %}
         <div class="card" style="background:var(--surface-2);margin-bottom:0;border-left:3px solid {{ '#10B981' if sr.status == 'APPROVED' else ('#FF2E54' if sr.status == 'REJECTED' else '#FFB800') }};">
@@ -375,10 +464,12 @@
               <div class="mono" style="color:var(--matrix);">Reviewed: {{ sr.status }} ({{ '+' if (sr.points_awarded or 0) >= 0 else '' }}{{ sr.points_awarded or 0 }} pts{% if sr.points_delta %}, adj {{ '%+d'|format(sr.points_delta) }}{% endif %}) {% if sr.admin_note %}— {{ sr.admin_note }}{% endif %}</div>
               {% endif %}
             </div>
-            <div style="text-align:right;">
-              <a href="/api/soc-uploads/{{ sr.screenshot_filename }}" target="_blank" title="Open full-size screenshot">
-                <img src="/api/soc-uploads/{{ sr.screenshot_filename }}" alt="SOC Proof" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+              {% for fname in (sr.screenshot_filename or '').split(',') if fname %}
+              <a href="/api/soc-uploads/{{ fname }}" target="_blank" title="Open full-size screenshot #{{ loop.index }}">
+                <img src="/api/soc-uploads/{{ fname }}" alt="SOC Proof #{{ loop.index }}" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--border);" />
               </a>
+              {% endfor %}
             </div>
           </div>
         </div>
@@ -439,5 +530,24 @@
   startStopwatch('sw', {{ match.elapsed_seconds }}, {{ 'true' if match.state == 'RUNNING' else 'false' }});
   renderScoreChart('score-chart-doc');
   setInterval(() => renderScoreChart('score-chart-doc'), 20000);
+  // Non-destructive Admin live notification banner (never interrupts open review forms)
+  let _docInitSnap = null;
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/live/summary');
+      if (!r.ok) return;
+      const d = await r.json();
+      const snap = JSON.stringify({ st: d.match?.state, sc: d.scenario_flag_counts, lb: d.leaderboard?.length });
+      if (_docInitSnap === null) { _docInitSnap = snap; return; }
+      if (snap !== _docInitSnap && !document.getElementById('doc-update-banner')) {
+        const b = document.createElement('div');
+        b.id = 'doc-update-banner';
+        b.className = 'alert alert-ok';
+        b.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,0.6);';
+        b.innerHTML = '<span>New live arena activity detected.</span><button class="btn btn-sm btn-green" onclick="window.location.reload()">Refresh Observatory</button>';
+        document.body.appendChild(b);
+      }
+    } catch (e) {}
+  }, 12000);
 </script>
 {% endblock %}

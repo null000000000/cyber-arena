@@ -42,6 +42,28 @@
       <a href="/leaderboards" class="btn btn-primary">Open Global Leaderboards</a>
       <a href="/logout" class="btn">Logout</a>
     </div>
+    {% if pending_requests %}
+    <div style="max-width:680px;margin:0 auto 20px;text-align:left;">
+      <div class="card card-glow-purple" style="margin-bottom:0;">
+        <div class="card-title">Squad Leader — Pending Teammate Join Requests ({{ pending_requests|length }})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          {% for pr in pending_requests %}
+          <div class="pill" style="padding:8px 12px;">
+            <strong>{{ pr.username }}</strong>
+            <form method="post" action="/team/review-request" style="display:inline;margin-left:8px;">
+              <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="approve" />
+              <button type="submit" class="btn btn-sm btn-green">Approve</button>
+            </form>
+            <form method="post" action="/team/review-request" style="display:inline;">
+              <input type="hidden" name="request_id" value="{{ pr.id }}" /><input type="hidden" name="decision" value="reject" />
+              <button type="submit" class="btn btn-sm btn-red">Reject</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
     {% if teammate_progress %}
     <div style="max-width:680px;margin:0 auto;text-align:left;">
       <div class="card-title" style="margin-bottom:8px;">Squad Teammate Progress</div>

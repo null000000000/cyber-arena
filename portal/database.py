@@ -38,6 +38,28 @@ def hash_flag(flag_text: str) -> str:
     return hashlib.sha256(flag_text.strip().encode("utf-8")).hexdigest()
 
 
+# 12 Scenario-Isolated 128-Bit CSPRNG Flags (3 Scenarios x 4 Stages)
+SCENARIO_FLAG_SETS: dict[str, dict[str, str]] = {
+    "scenario-1": {
+        "FTP Enumeration Flag": "FLAG{S1_F1_1fcda1c40285f9565549a361a4f9fb9d}",
+        "SMB User Access Flag": "FLAG{S1_F2_5a63707b30404fcd90b1ac481b5577e6}",
+        "SMB Root Access Flag": "FLAG{S1_F4_2fe98732c6a43da2314359fa230be8ca}",
+        "Web Admin Panel Flag": "FLAG{S1_F3_45a553446338e9bd81b62ef57edbc852}",
+    },
+    "scenario-2": {
+        "FTP Enumeration Flag": "FLAG{S2_F1_94d2526e8bb1265977ec12d2a68751e4}",
+        "SMB User Access Flag": "FLAG{S2_F2_97cdd783ca4458bad1159ac474310e15}",
+        "SMB Root Access Flag": "FLAG{S2_F4_b6845228e6474d4bbe89ebaabbf1fd2a}",
+        "Web Admin Panel Flag": "FLAG{S2_F3_d17f0a08d3b92c91e254786a6f89884e}",
+    },
+    "scenario-3": {
+        "FTP Enumeration Flag": "FLAG{S3_F1_d58e6cb453b64abb3b6906d7e5817838}",
+        "SMB User Access Flag": "FLAG{S3_F2_18938a298dc4925103dee32319a998f8}",
+        "SMB Root Access Flag": "FLAG{S3_F4_20d7559be0298c500b45211636642c3e}",
+        "Web Admin Panel Flag": "FLAG{S3_F3_2556be2582f2fa619d9a2ff460f5699a}",
+    },
+}
+
 DEFAULT_MISSIONS: list[dict] = [
     {
         "title": "FTP Enumeration Flag",
@@ -349,6 +371,20 @@ def init_db() -> None:
             UNIQUE(report_id, user_id)
         );
 
+        CREATE TABLE IF NOT EXISTS final_assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+            scenario_id INTEGER NOT NULL REFERENCES scenarios(id) ON DELETE CASCADE,
+            report_score REAL NOT NULL DEFAULT 0,
+            presentation_score REAL NOT NULL DEFAULT 0,
+            qa_score REAL NOT NULL DEFAULT 0,
+            instructor_notes TEXT NOT NULL DEFAULT '',
+            is_finalized INTEGER NOT NULL DEFAULT 0,
+            updated_by TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL,
+            UNIQUE(match_id, scenario_id)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_ledger_team ON score_ledger(team_id);
         CREATE INDEX IF NOT EXISTS idx_events_created ON events(created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
@@ -379,6 +415,9 @@ def init_db() -> None:
         if col_name not in sr_cols:
             cur.execute(f"ALTER TABLE soc_reports ADD COLUMN {col_name} {col_def}")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_soc_reports_team_problem ON soc_reports(team_id, problem_key, status)")
+    team_cols = {r[1] for r in cur.execute("PRAGMA table_info(teams)").fetchall()}
+    if "frozen_member_count" not in team_cols:
+        cur.execute("ALTER TABLE teams ADD COLUMN frozen_member_count INTEGER")
 
     # Safe rebuild of hint_unlocks from UNIQUE(team_id, mission_id) -> UNIQUE(unlocked_by, mission_id) + cost column
     hu_sql_row = cur.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='hint_unlocks'").fetchone()
@@ -464,70 +503,66 @@ def init_db() -> None:
         cur.execute("UPDATE scenarios SET subnet_cidr = '10.99.1.21/32', target_dvwa_host = 'target-msf-2' WHERE slug = 'scenario-2' AND subnet_cidr = '10.99.2.0/24'")
         cur.execute("UPDATE scenarios SET subnet_cidr = '10.99.1.31/32', target_dvwa_host = 'target-msf-3' WHERE slug = 'scenario-3' AND subnet_cidr = '10.99.3.0/24'")
 
-    # Seed default hash-flag missions on fresh DB or auto-migrate legacy FLAG{EB_...} hashes
-    non_js_count = cur.execute("SELECT COUNT(*) FROM missions WHERE target_name != 'juiceshop_auto'").fetchone()[0]
-    if non_js_count == 0:
-        now_ts = utc_now()
+    # Ensure 12 Scenario-Isolated Active Missions (3 Scenarios x 4 Stages) — Zero cross-scenario flag sharing!
+    # Deactivate legacy global (scenario_id IS NULL) missions non-destructively so historical submissions stay intact.
+    cur.execute(
+        "UPDATE missions SET is_active = 0 WHERE scenario_id IS NULL AND target_name != 'juiceshop_auto'"
+    )
+    sc_rows = cur.execute("SELECT id, slug FROM scenarios ORDER BY id ASC").fetchall()
+    now_ts = utc_now()
+    for sc in sc_rows:
+        sc_id = int(sc["id"])
+        sc_slug = sc["slug"]
+        flag_map = SCENARIO_FLAG_SETS.get(sc_slug)
+        if not flag_map:
+            continue
         for spec in DEFAULT_MISSIONS:
-            cur.execute(
-                """INSERT INTO missions
-                   (scenario_id, target_name, title, description, difficulty, points, mitre_id, service, hint_text, hint_cost, flag_sha256, is_active, created_at)
-                   VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
-                (
-                    spec["target_name"],
-                    spec["title"],
-                    spec["description"],
-                    spec["difficulty"],
-                    spec["points"],
-                    spec["mitre_id"],
-                    spec["service"],
-                    spec["hint_text"],
-                    spec["hint_cost"],
-                    hash_flag(spec["flag"]),
-                    now_ts,
-                ),
-            )
-    else:
-        existing_missions = cur.execute(
-            "SELECT id, scenario_id, title, hint_text, hint_cost, flag_sha256 FROM missions WHERE target_name != 'juiceshop_auto'"
-        ).fetchall()
-        for row in existing_missions:
-            legacy_spec = LEGACY_FLAG_HASHES.get(row["flag_sha256"])
-            if legacy_spec:
+            flag_val = flag_map.get(spec["title"], spec["flag"])
+            f_hash = hash_flag(flag_val)
+            existing = cur.execute(
+                "SELECT id, flag_sha256, is_active FROM missions WHERE scenario_id = ? AND title = ?",
+                (sc_id, spec["title"]),
+            ).fetchone()
+            if not existing:
                 cur.execute(
-                    """UPDATE missions
-                       SET target_name = ?, title = ?, description = ?, difficulty = ?, points = ?,
-                           mitre_id = ?, service = ?, hint_text = ?, hint_cost = ?, flag_sha256 = ?
-                       WHERE id = ?""",
+                    """INSERT INTO missions
+                       (scenario_id, target_name, title, description, difficulty, points, mitre_id, service, hint_text, hint_cost, flag_sha256, is_active, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
                     (
-                        legacy_spec["target_name"],
-                        legacy_spec["title"],
-                        legacy_spec["description"],
-                        legacy_spec["difficulty"],
-                        legacy_spec["points"],
-                        legacy_spec["mitre_id"],
-                        legacy_spec["service"],
-                        legacy_spec["hint_text"],
-                        legacy_spec["hint_cost"],
-                        hash_flag(legacy_spec["flag"]),
-                        row["id"],
+                        sc_id,
+                        spec["target_name"],
+                        spec["title"],
+                        spec["description"],
+                        spec["difficulty"],
+                        spec["points"],
+                        spec["mitre_id"],
+                        spec["service"],
+                        spec["hint_text"],
+                        spec["hint_cost"],
+                        f_hash,
+                        now_ts,
                     ),
                 )
-            elif row["title"] == "SMB Root Access Flag" and row["scenario_id"] is None:
-                ht = (row["hint_text"] or "").lower()
-                if int(row["hint_cost"] or 0) != 70 or "lhost" not in ht or "wireguard" not in ht:
-                    smb_root_spec = DEFAULT_MISSIONS[2]
-                    cur.execute(
-                        "UPDATE missions SET hint_cost = 70, hint_text = ? WHERE id = ?",
-                        (smb_root_spec["hint_text"], row["id"]),
-                    )
-            elif row["title"] == "Web Admin Panel Flag" and row["scenario_id"] is None:
-                if int(row["hint_cost"] or 0) != 100:
-                    web_spec = DEFAULT_MISSIONS[3]
-                    cur.execute(
-                        "UPDATE missions SET hint_cost = 100, hint_text = ? WHERE id = ?",
-                        (web_spec["hint_text"], row["id"]),
-                    )
+            elif int(existing["is_active"] or 0) != 1:
+                # Preserve existing flag_sha256 so dynamic per-match CSPRNG flag rotations
+                # (scripts/rotate-match-flags.ps1) are NEVER overwritten on portal restart!
+                cur.execute(
+                    """UPDATE missions
+                       SET target_name = ?, description = ?, difficulty = ?, points = ?,
+                           mitre_id = ?, service = ?, hint_text = ?, hint_cost = ?, is_active = 1
+                       WHERE id = ?""",
+                    (
+                        spec["target_name"],
+                        spec["description"],
+                        spec["difficulty"],
+                        spec["points"],
+                        spec["mitre_id"],
+                        spec["service"],
+                        spec["hint_text"],
+                        spec["hint_cost"],
+                        existing["id"],
+                    ),
+                )
 
     conn.commit()
     conn.close()

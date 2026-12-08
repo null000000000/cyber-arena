@@ -1,0 +1,19 @@
+# CYBER ARENA — Requirement Traceability Matrix
+
+| Requirement | Implementation Location | Automated Test | Result | Evidence |
+|---|---|---|---|---|
+| ASCII-only username validation & safe headers | `portal/app.py` (`USERNAME_RE`, `register_submit`, `/api/auth/verify`) | `phase_g_30_student_rehearsal.py` (`B2`) | **PASS** | Arabic `أحمد_علي` & symbols rejected with `303 error`, `0` HTTP 500 |
+| Authenticated `/api/internal/*` endpoints | `portal/app.py` (`_require_internal_token`, `/api/internal/*`) | `phase_g_30_student_rehearsal.py` (`B3`) & `phase_g_live_docker_and_pentest.py` (`G4`) | **PASS** | Missing/wrong token returns `403`; valid token returns `200` |
+| Fresh target bootstrap (S1/S2/S3) | `targets/scripts/setup_target.sh` (17 KB, LF, Python 2.5) | `phase_g_live_docker_and_pentest.py` (`G3`) | **PASS** | All 3 fresh targets verified: 4 flags, silent Base64 pass, read-only SMB, SQLi `/admin-panel/`, WG route, `BLUE_SSH`, `VPN_ACL`, 1 agent PID |
+| Hardened emergency firewall recovery | `targets/scripts/emergency_firewall_reset.sh` + `apply_baseline_fw.sh` | `phase_g_live_docker_and_pentest.py` (`G8`) | **PASS** | Post-reset retains `BLUE_SSH`, `VPN_ACL`, and `dpt:1524` DROP |
+| Terminal network & privilege isolation | `docker-compose.yml` (`term_red_net`, `term_blue_net`), `Dockerfile.red`, `Dockerfile.blue` | `phase_g_live_docker_and_pentest.py` (`G4`) | **PASS** | Non-root `operator`/`defender`, zero hardcoded passwords, Grafana/Loki unreachable (`rc=28`), Red SSH blocked (`rc=1`), Blue SSH allowed (`rc=0`) |
+| Gateway + Target VPN ACL enforcement | `scripts/vpn_policy_sync.py`, `portal/app.py` (`/api/internal/allowed-vpn-ips/*`), `setup_target.sh` | `phase_g_live_docker_and_pentest.py` (`G4`) | **PASS** | `WG_ACL` default-deny + `dpt:51821` DROP in `wg-easy` netns + `VPN_ACL` on S1/S2/S3 |
+| Legacy Juice Shop flag removal | `portal/app.py` (removed `HIDDEN_JUICESHOP_FLAGS`) | `phase_g_30_student_rehearsal.py` (`B5`) | **PASS** | Legacy Juice Shop hash rejected (`ok: False`) |
+| Match lifecycle gates (`RUNNING` required) | `portal/app.py` (`unlock_hint`, `blue_emergency_firewall_reset`, `blue_submit_soc_report`) | `phase_g_30_student_rehearsal.py` (`B4`) | **PASS** | All three blocked in `DRAFT` (`400` / error redirect) |
+| SOC server-derived `problem_key` & no double-points | `portal/app.py` (`blue_submit_soc_report`, `doctor_review_soc_report`) | `phase_g_30_student_rehearsal.py` (`B4`) | **PASS** | Forged key `400`, legacy path `400`, duplicate approval `409` |
+| Blue Consensus AFK Escape Hatch | `portal/app.py` (`force-promote`, `withdraw`), `doctor.html`, `workspace_blue.html` | `phase_g_30_student_rehearsal.py` (`D2`) | **PASS** | Submitter withdraw `200`, non-submitter `403`, student force-promote blocked, Admin force-promote `AWAITING -> PENDING` (`0` auto-points) |
+| Exact Pause/Resume timer | `portal/app.py` (`doctor_match_state`) | `phase_g_30_student_rehearsal.py` (`D3`) | **PASS** | 2.2s pause: `before=5s`, `after=5s` |
+| Dynamic 5th-mission completion & Leader `/congrats` | `portal/app.py` (`_get_red_user_completion`, `doctor_add_mission`, `congrats_page`), `congrats.html` | `phase_g_30_student_rehearsal.py` (`D4`) | **PASS** | 4/4 locked on `/congrats` → adding 5th flag dynamically re-opens `/workspace` (`200`) |
+| Normalized `0–1000` Arena Index | `portal/app.py` (`get_structured_leaderboards`), `leaderboards.html` | `phase_g_30_student_rehearsal.py` (`D1`) | **PASS** | Exact `SUM(0.88^k)` Red denominator + `/1000` index + 15s auto-refresh |
+| Verified SOC Export Report | `portal/app.py` (`export_report`), `report.html` | `phase_g_30_student_rehearsal.py` (`D6`) | **PASS** | Renders verified `soc_reports` & `LIMIT 1000` ledger |
+| Non-destructive live UX polling | `workspace_blue.html`, `doctor.html` | Static & live DOM inspection | **PASS** | Polls `/api/live/summary` without `window.location.reload()` |

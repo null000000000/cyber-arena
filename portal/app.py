@@ -22,7 +22,8 @@ from fastapi.templating import Jinja2Templates
 
 logger = logging.getLogger("arena.portal")
 
-JUICESHOP_FLAGS_PATH = Path("/app/.flags/juiceshop_flags.json")
+INTERNAL_API_TOKEN = os.getenv("INTERNAL_API_TOKEN", "arena-internal-token-2026")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 SOC_UPLOAD_DIR = Path("/app/data/uploads")
 SOC_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 SCENARIO_TARGET_IPS = {
@@ -32,18 +33,10 @@ SCENARIO_TARGET_IPS = {
 }
 
 
-def load_hidden_juiceshop_flags() -> dict[str, dict]:
-    """Loads hidden OWASP Juice Shop CTF flags indexed by SHA-256 hash (never exposed to users)."""
-    if not JUICESHOP_FLAGS_PATH.exists():
-        return {}
-    try:
-        items = json.loads(JUICESHOP_FLAGS_PATH.read_text(encoding="utf-8"))
-        return {item["flag_sha256"]: item for item in items}
-    except Exception:
-        return {}
-
-
-HIDDEN_JUICESHOP_FLAGS: dict[str, dict] = load_hidden_juiceshop_flags()
+def _require_internal_token(request: Request) -> None:
+    tok = (request.headers.get("x-arena-internal-token") or "").strip()
+    if not INTERNAL_API_TOKEN or not secrets.compare_digest(tok, INTERNAL_API_TOKEN):
+        raise HTTPException(status_code=403, detail="Internal authentication required")
 
 
 SQLITE_INT64_MIN = -(1 << 63)
@@ -333,7 +326,7 @@ def _get_red_user_completion(
             (user_id, sc_id),
         ).fetchone()[0]
     )
-    completed = bool(red_completed_at) or (total_missions > 0 and solved_count >= total_missions)
+    completed = total_missions > 0 and solved_count >= total_missions
     return completed, solved_count, total_missions
 
 
@@ -555,14 +548,20 @@ def get_structured_leaderboards(conn: sqlite3.Connection) -> dict[str, Any]:
         solved = int(r["flags_solved"] or 0)
         score = ledger_by_user.get((tid, uid), 0)
         completed = bool(r["red_completed_at"]) or (total_m > 0 and solved >= total_m)
+        h_cost = hints_by_user.get(uid, 0)
+        fb_cnt = fb_by_user.get(uid, 0)
+        fb_pts = fb_cnt * 50
+        flag_pts = score - fb_pts + h_cost
         p_info = {
             "user_id": uid,
             "username": r["username"],
             "score": score,
+            "flag_points": flag_pts,
+            "fb_points": fb_pts,
             "flags_solved": solved,
             "total_missions": total_m,
-            "hint_cost": hints_by_user.get(uid, 0),
-            "first_bloods": fb_by_user.get(uid, 0),
+            "hint_cost": h_cost,
+            "first_bloods": fb_cnt,
             "completed": completed,
             "completed_at": r["red_completed_at"],
         }
@@ -603,9 +602,35 @@ def get_structured_leaderboards(conn: sqlite3.Connection) -> dict[str, Any]:
         t["rank"] = idx
         blue_leaderboard.append(t)
 
-    unified_raw = [dict(t) for t in teams]
+    # Exact theoretical maximums per scenario for normalized 0-1000 Arena Index
+    base_sum_by_sc: dict[int, int] = {}
+    for sc in scenarios:
+        s_row = conn.execute(
+            """SELECT COALESCE(SUM(points), 0) AS s FROM missions
+               WHERE is_active = 1 AND target_name != 'juiceshop_auto'
+                 AND (scenario_id IS NULL OR scenario_id = ?)""",
+            (sc["id"],),
+        ).fetchone()
+        base_sum_by_sc[int(sc["id"])] = int(s_row["s"]) if s_row else 700
+
+    unified_raw = []
+    for t in teams:
+        td = dict(t)
+        sc_id = td.get("scenario_id")
+        total_m = max(1, int(td.get("total_missions") or 4))
+        if td["side"] == "red":
+            frozen_n = td.get("frozen_member_count")
+            members_n = max(1, int(frozen_n if frozen_n is not None and int(frozen_n) > 0 else (td.get("member_count") or 1)))
+            base_sum = max(100, base_sum_by_sc.get(int(sc_id), 700) if sc_id is not None else 700)
+            decay_factor_sum = sum(0.88 ** k for k in range(members_n))
+            max_possible = (base_sum * decay_factor_sum) + (50.0 * total_m)
+        else:
+            max_possible = 200.0 * total_m
+        td["max_possible"] = int(round(max_possible))
+        td["overall_index"] = min(1000, max(0, int(round((int(td["score"]) / max(1.0, max_possible)) * 1000.0))))
+        unified_raw.append(td)
     unified_raw.sort(
-        key=lambda t: (-int(t["score"]), -(int(t["flags_captured"]) + int(t["vulns_patched"])), int(t["id"]))
+        key=lambda t: (-int(t["overall_index"]), -int(t["score"]), -(int(t["flags_captured"]) + int(t["vulns_patched"])), int(t["id"]))
     )
     unified_leaderboard = []
     for idx, t in enumerate(unified_raw, 1):
@@ -653,11 +678,133 @@ def get_structured_leaderboards(conn: sqlite3.Connection) -> dict[str, Any]:
         ).fetchall()
     ]
 
+    # Purple Team Unified Standings (Scenario 1=Alpha, Scenario 2=Bravo, Scenario 3=Charlie)
+    # Aggregates existing Red + Blue teams per scenario without altering VPN/ACL or team isolation.
+    purple_names = {
+        "scenario-1": "Purple Team Alpha",
+        "scenario-2": "Purple Team Bravo",
+        "scenario-3": "Purple Team Charlie",
+    }
+    match_row = conn.execute("SELECT id FROM matches ORDER BY id DESC LIMIT 1").fetchone()
+    active_match_id = int(match_row["id"]) if match_row else 1
+
+    red_by_sc = {int(t["scenario_id"]): t for t in red_leaderboard if t.get("scenario_id") is not None}
+    blue_by_sc = {int(t["scenario_id"]): t for t in blue_leaderboard if t.get("scenario_id") is not None}
+
+    fb_by_sc: dict[int, int] = {}
+    for r in conn.execute(
+        """SELECT t.scenario_id, COUNT(sub.id) AS fb_cnt
+           FROM submissions sub
+           JOIN teams t ON t.id = sub.team_id
+           WHERE sub.is_correct = 1 AND sub.is_first_blood = 1 AND t.scenario_id IS NOT NULL
+           GROUP BY t.scenario_id"""
+    ).fetchall():
+        fb_by_sc[int(r["scenario_id"])] = int(r["fb_cnt"] or 0)
+
+    soc_by_sc: dict[int, dict[str, int]] = {}
+    for r in conn.execute(
+        """SELECT scenario_id,
+                  SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END) AS verified_cnt,
+                  SUM(CASE WHEN status IN ('PENDING', 'AWAITING_TEAM_APPROVAL') THEN 1 ELSE 0 END) AS pending_cnt
+           FROM soc_reports
+           GROUP BY scenario_id"""
+    ).fetchall():
+        soc_by_sc[int(r["scenario_id"])] = {
+            "verified": int(r["verified_cnt"] or 0),
+            "pending": int(r["pending_cnt"] or 0),
+        }
+
+    assess_by_sc: dict[int, dict[str, Any]] = {}
+    try:
+        for r in conn.execute(
+            """SELECT scenario_id, report_score, presentation_score, qa_score,
+                      instructor_notes, is_finalized, updated_by, updated_at
+               FROM final_assessments
+               WHERE match_id = ?""",
+            (active_match_id,),
+        ).fetchall():
+            assess_by_sc[int(r["scenario_id"])] = dict(r)
+    except Exception:
+        assess_by_sc = {}
+
+    sc_rows = conn.execute("SELECT id, slug, name FROM scenarios ORDER BY id ASC").fetchall()
+    purple_leaderboard: list[dict[str, Any]] = []
+    for sc in sc_rows:
+        sc_id = int(sc["id"])
+        slug = str(sc["slug"] or f"scenario-{sc_id}")
+        rt = red_by_sc.get(sc_id)
+        bt = blue_by_sc.get(sc_id)
+        red_pts = int(rt["score"]) if rt else 0
+        blue_pts = int(bt["score"]) if bt else 0
+        comp_score = red_pts + blue_pts
+        sc_flags = scenario_flag_counts.get(str(sc_id), {})
+        a_row = assess_by_sc.get(sc_id, {})
+        rep_s = round(float(a_row.get("report_score", 0.0) or 0.0), 2)
+        pres_s = round(float(a_row.get("presentation_score", 0.0) or 0.0), 2)
+        qa_s = round(float(a_row.get("qa_score", 0.0) or 0.0), 2)
+        assess_total = round(rep_s + pres_s + qa_s, 2)
+        purple_leaderboard.append(
+            {
+                "scenario_id": sc_id,
+                "slug": slug,
+                "scenario_name": sc["name"],
+                "purple_name": purple_names.get(slug, f"Purple Team ({sc['name']})"),
+                "red_team_name": rt["name"] if rt else "Unassigned",
+                "blue_team_name": bt["name"] if bt else "Unassigned",
+                "red_score": red_pts,
+                "blue_score": blue_pts,
+                "competition_score": comp_score,
+                "flags_captured": int(sc_flags.get("captured_flags", 0)),
+                "total_flags": int(sc_flags.get("total_flags", 4)),
+                "first_bloods": fb_by_sc.get(sc_id, 0),
+                "verified_remediations": soc_by_sc.get(sc_id, {}).get("verified", 0),
+                "pending_reviews": soc_by_sc.get(sc_id, {}).get("pending", 0),
+                "report_score": rep_s,
+                "presentation_score": pres_s,
+                "qa_score": qa_s,
+                "assessment_total": assess_total,
+                "instructor_notes": a_row.get("instructor_notes", ""),
+                "is_finalized": bool(a_row.get("is_finalized", 0)),
+                "updated_by": a_row.get("updated_by", ""),
+                "updated_at": a_row.get("updated_at", ""),
+            }
+        )
+
+    max_comp = max((p["competition_score"] for p in purple_leaderboard), default=0)
+    for p in purple_leaderboard:
+        norm_comp = round((p["competition_score"] / max_comp) * 100.0, 2) if max_comp > 0 else 0.0
+        p["normalized_competition"] = norm_comp
+        p["final_score"] = round((norm_comp * 0.4) + (p["assessment_total"] * 0.6), 2)
+
+    purple_leaderboard.sort(
+        key=lambda x: (-x["competition_score"], -x["final_score"], x["scenario_id"])
+    )
+    for idx, p in enumerate(purple_leaderboard, start=1):
+        p["rank"] = idx
+
+    arena_champ = max(purple_leaderboard, key=lambda x: x["competition_score"], default=None)
+    if arena_champ and arena_champ["competition_score"] <= 0:
+        arena_champ = None
+    best_analysis = max(purple_leaderboard, key=lambda x: x["assessment_total"], default=None)
+    if best_analysis and best_analysis["assessment_total"] <= 0:
+        best_analysis = None
+    best_purple = max(purple_leaderboard, key=lambda x: x["final_score"], default=None)
+    if best_purple and best_purple["final_score"] <= 0:
+        best_purple = None
+
+    purple_awards = {
+        "arena_champion": arena_champ,
+        "best_security_analysis": best_analysis,
+        "best_purple_team": best_purple,
+    }
+
     return {
         "leaderboard": teams,
         "red_leaderboard": red_leaderboard,
         "blue_leaderboard": blue_leaderboard,
         "unified_leaderboard": unified_leaderboard,
+        "purple_leaderboard": purple_leaderboard,
+        "purple_awards": purple_awards,
         "best_red": red_leaderboard[0] if red_leaderboard else None,
         "best_blue": blue_leaderboard[0] if blue_leaderboard else None,
         "best_overall": unified_leaderboard[0] if unified_leaderboard else None,
@@ -1038,7 +1185,7 @@ async def caddy_forward_auth(request: Request, scope: str = Query("any")):
         )
 
     headers = {
-        "X-Arena-User": user["username"],
+        "X-Arena-User": urllib.parse.quote(str(user["username"]), safe="_.-"),
         "X-Arena-Role": side or role,
         "X-Arena-Scenario": scenario_slug,
     }
@@ -1225,8 +1372,13 @@ async def login_submit(username: str = Form(""), password: str = Form("")):
 @app.post("/register")
 async def register_submit(username: str = Form(""), password: str = Form("")):
     uname = username.strip()
-    if len(uname) < 3 or len(password) < 4:
-        return RedirectResponse("/login?error=Username+(min+3)+and+password+(min+4)+required", status_code=303)
+    if not USERNAME_RE.fullmatch(uname):
+        return RedirectResponse(
+            "/login?error=Username+must+be+3-32+English+letters,+numbers,+._-+only+(no+spaces+or+Arabic)",
+            status_code=303,
+        )
+    if len(password) < 4:
+        return RedirectResponse("/login?error=Password+must+be+at+least+4+characters", status_code=303)
 
     pw_hash = await asyncio.to_thread(hash_password, password)
 
@@ -1847,6 +1999,8 @@ async def workspace_page(request: Request, msg: str = "", error: str = ""):
             "red_leaderboard": lb_bundle["red_leaderboard"],
             "blue_leaderboard": lb_bundle["blue_leaderboard"],
             "unified_leaderboard": lb_bundle["unified_leaderboard"],
+            "purple_leaderboard": lb_bundle["purple_leaderboard"],
+            "purple_awards": lb_bundle["purple_awards"],
             "best_red": lb_bundle["best_red"],
             "best_blue": lb_bundle["best_blue"],
             "best_overall": lb_bundle["best_overall"],
@@ -1890,11 +2044,20 @@ async def congrats_page(request: Request):
             )
             solved_count = sum(1 for m in missions if m.get("solved_by_me"))
             teammate_progress = _get_teammate_progress(conn, team["team_id"], team["scenario_id"], len(missions))
-            return match, team_score, my_score, missions, solved_count, len(missions), teammate_progress
+            pending_requests = []
+            if user["id"] == team["leader_id"]:
+                pending_requests = [
+                    dict(r)
+                    for r in conn.execute(
+                        "SELECT jr.id, u.username, jr.created_at FROM join_requests jr JOIN users u ON u.id = jr.user_id WHERE jr.team_id = ? AND jr.status = 'pending'",
+                        (team["team_id"],),
+                    ).fetchall()
+                ]
+            return match, team_score, my_score, missions, solved_count, len(missions), teammate_progress, pending_requests
         finally:
             conn.close()
 
-    match, team_score, my_score, missions, solved_count, total_missions, teammate_progress = await asyncio.to_thread(_load_congrats)
+    match, team_score, my_score, missions, solved_count, total_missions, teammate_progress, pending_requests = await asyncio.to_thread(_load_congrats)
     return templates.TemplateResponse(
         "congrats.html",
         {
@@ -1908,6 +2071,7 @@ async def congrats_page(request: Request):
             "solved_count": solved_count,
             "total_missions": total_missions,
             "teammate_progress": teammate_progress,
+            "pending_requests": pending_requests,
         },
     )
 
@@ -1975,17 +2139,13 @@ async def submit_flag(
     team_id = team["team_id"]
     uid = int(user["id"])
     submitted_hash = hash_flag(raw_flag)
-    norm = raw_flag.lower()
-    if norm.startswith("flag{") and norm.endswith("}"):
-        norm = norm[5:-1].strip()
-    norm_hash = hash_flag(norm)
-    hidden_js = HIDDEN_JUICESHOP_FLAGS.get(norm_hash)
 
     def _preflight_check():
         conn = get_conn()
         try:
             u_row = conn.execute("SELECT red_completed_at FROM users WHERE id = ?", (uid,)).fetchone()
-            if u_row and u_row["red_completed_at"]:
+            completed_now, _, _ = _get_red_user_completion(conn, uid, team, u_row["red_completed_at"] if u_row else None)
+            if completed_now:
                 return ("completed", "", False)
             match = conn.execute("SELECT * FROM matches LIMIT 1").fetchone()
             if not match or match["state"] != "RUNNING":
@@ -1993,18 +2153,13 @@ async def submit_flag(
                 return ("locked", state, False)
             if mid:
                 m_row = conn.execute(
-                    "SELECT id FROM missions WHERE id = ? AND is_active = 1 AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
+                    "SELECT id FROM missions WHERE id = ? AND is_active = 1 AND target_name != 'juiceshop_auto' AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
                     (mid, submitted_hash, team["scenario_id"]),
                 ).fetchone()
             else:
                 m_row = conn.execute(
-                    "SELECT id FROM missions WHERE is_active = 1 AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
+                    "SELECT id FROM missions WHERE is_active = 1 AND target_name != 'juiceshop_auto' AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
                     (submitted_hash, team["scenario_id"]),
-                ).fetchone()
-            if not m_row and hidden_js:
-                m_row = conn.execute(
-                    "SELECT id FROM missions WHERE target_name = 'juiceshop_auto' AND flag_sha256 = ?",
-                    (norm_hash,),
                 ).fetchone()
             if m_row:
                 already = conn.execute(
@@ -2051,32 +2206,9 @@ async def submit_flag(
             ).fetchone()
         else:
             mission = conn.execute(
-                "SELECT * FROM missions WHERE is_active = 1 AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
+                "SELECT * FROM missions WHERE is_active = 1 AND target_name != 'juiceshop_auto' AND flag_sha256 = ? AND (scenario_id IS NULL OR scenario_id = ?)",
                 (submitted_hash, team["scenario_id"]),
             ).fetchone()
-
-        if not mission and hidden_js:
-            mission = conn.execute(
-                "SELECT * FROM missions WHERE target_name = 'juiceshop_auto' AND flag_sha256 = ?",
-                (norm_hash,),
-            ).fetchone()
-            if not mission:
-                diff_star = int(hidden_js.get("difficulty", 1))
-                diff_label = "easy" if diff_star <= 2 else ("medium" if diff_star <= 4 else "hard")
-                cur = conn.execute(
-                    """INSERT INTO missions
-                       (scenario_id, target_name, title, description, difficulty, points, mitre_id, service, hint_text, hint_cost, flag_sha256, is_active, created_at)
-                       VALUES (NULL, 'juiceshop_auto', ?, ?, ?, ?, 'T1190', 'HTTP', '', 25, ?, 1, ?)""",
-                    (
-                        f"Juice Shop: {hidden_js['name']}",
-                        f"Category: {hidden_js['category']} ({diff_star}★)",
-                        diff_label,
-                        int(hidden_js["base_points"]),
-                        norm_hash,
-                        utc_now(),
-                    ),
-                )
-                mission = conn.execute("SELECT * FROM missions WHERE id = ?", (cur.lastrowid,)).fetchone()
 
         if not mission:
             conn.execute(
@@ -2296,7 +2428,9 @@ async def unlock_hint(request: Request, mission_id: str = Form("")):
         u_row = conn.execute("SELECT red_completed_at FROM users WHERE id = ?", (uid,)).fetchone()
         if u_row and u_row["red_completed_at"]:
             return {"status": "completed"}
-        match = conn.execute("SELECT id FROM matches LIMIT 1").fetchone()
+        match = conn.execute("SELECT id, state FROM matches LIMIT 1").fetchone()
+        if not match or match["state"] != "RUNNING":
+            return {"status": "locked", "state": match["state"] if match else "DRAFT"}
         mission = conn.execute(
             "SELECT * FROM missions WHERE id = ? AND is_active = 1 AND (scenario_id IS NULL OR scenario_id = ?)",
             (mid, team["scenario_id"]),
@@ -2355,6 +2489,11 @@ async def unlock_hint(request: Request, mission_id: str = Form("")):
         }
 
     res = await asyncio.to_thread(execute_write_tx, _do_hint)
+    if res["status"] == "locked":
+        msg_l = f"Match is currently {res['state']} — hints are only available while RUNNING."
+        if wants_json:
+            return JSONResponse({"ok": False, "message": msg_l}, status_code=400)
+        return RedirectResponse(f"/workspace?error={urllib.parse.quote_plus(msg_l)}", status_code=303)
     if res["status"] == "completed":
         invalidate_user_cache(user_id=uid)
         return JSONResponse({"ok": False, "completed": True, "message": "Exercise completed — hints locked."}, status_code=403)
@@ -2387,10 +2526,13 @@ async def _wg_login(client: httpx.AsyncClient) -> bool:
     return s_resp.status_code in (200, 204)
 
 
+WG_EASY_URL = os.getenv("WG_EASY_URL", "http://10.98.0.250:51821")
+
+
 async def _set_wg_peer_enabled(peer_name: str, enabled: bool) -> bool:
     async with _wg_lock:
         try:
-            async with httpx.AsyncClient(base_url="http://wg-easy:51821", timeout=8.0) as client:
+            async with httpx.AsyncClient(base_url=WG_EASY_URL, timeout=8.0) as client:
                 if not await _wg_login(client):
                     return False
                 c_resp = await client.get("/api/wireguard/client")
@@ -2412,7 +2554,7 @@ async def _enable_all_wg_peers() -> int:
     enabled_count = 0
     async with _wg_lock:
         try:
-            async with httpx.AsyncClient(base_url="http://wg-easy:51821", timeout=8.0) as client:
+            async with httpx.AsyncClient(base_url=WG_EASY_URL, timeout=8.0) as client:
                 if not await _wg_login(client):
                     return 0
                 c_resp = await client.get("/api/wireguard/client")
@@ -2432,7 +2574,7 @@ async def _cleanup_wg_peers() -> int:
     deleted = 0
     async with _wg_lock:
         try:
-            async with httpx.AsyncClient(base_url="http://wg-easy:51821", timeout=8.0) as client:
+            async with httpx.AsyncClient(base_url=WG_EASY_URL, timeout=8.0) as client:
                 if not await _wg_login(client):
                     logger.warning("wg-easy session login failed during cleanup")
                     return 0
@@ -2468,7 +2610,7 @@ async def download_vpn_config(request: Request):
 
     try:
         async with _wg_lock:
-            async with httpx.AsyncClient(base_url="http://wg-easy:51821", timeout=10.0) as client:
+            async with httpx.AsyncClient(base_url=WG_EASY_URL, timeout=10.0) as client:
                 s_resp = await client.post("/api/session", json={"password": wg_pass})
                 if s_resp.status_code not in (200, 204):
                     raise RuntimeError(f"wg-easy auth failed (HTTP {s_resp.status_code})")
@@ -2532,8 +2674,7 @@ async def download_vpn_config(request: Request):
 @app.get("/api/internal/blue-ssh-ips/{scenario_slug}")
 async def internal_blue_ssh_ips(request: Request, scenario_slug: str):
     """Internal Docker-network-only endpoint returning authorized Blue Team VPN IPs for a scenario."""
-    if request.headers.get("x-forwarded-for"):
-        raise HTTPException(status_code=403, detail="Internal only")
+    _require_internal_token(request)
 
     def _fetch_ips():
         conn = get_conn()
@@ -2555,10 +2696,63 @@ async def internal_blue_ssh_ips(request: Request, scenario_slug: str):
     return PlainTextResponse("\n".join(ips) + ("\n" if ips else ""))
 
 
+@app.get("/api/internal/allowed-vpn-ips/{scenario_slug}")
+async def internal_allowed_vpn_ips(request: Request, scenario_slug: str):
+    """Internal authenticated endpoint returning authorized VPN peers per scenario (or all scenarios for gateway sync)."""
+    _require_internal_token(request)
+    slug = scenario_slug.strip().lower()
+    if slug != "all" and slug not in SCENARIO_TARGET_IPS:
+        raise HTTPException(status_code=400, detail="Invalid scenario slug")
+
+    def _fetch_allowed():
+        conn = get_conn()
+        try:
+            rows = conn.execute(
+                """SELECT u.id, u.username, u.vpn_ip, u.red_completed_at, t.side, t.scenario_id, sc.slug AS scenario_slug
+                   FROM users u
+                   JOIN team_members tm ON tm.user_id = u.id
+                   JOIN teams t ON t.id = tm.team_id
+                   JOIN scenarios sc ON sc.id = t.scenario_id
+                   WHERE u.status = 'active' AND u.vpn_ip IS NOT NULL AND u.vpn_ip != ''"""
+                + ("" if slug == "all" else " AND sc.slug = ?"),
+                () if slug == "all" else (slug,),
+            ).fetchall()
+            out_by_sc: dict[str, dict[str, Any]] = {}
+            target_slugs = list(SCENARIO_TARGET_IPS.keys()) if slug == "all" else [slug]
+            for s in target_slugs:
+                out_by_sc[s] = {"scenario": s, "target_ip": SCENARIO_TARGET_IPS[s], "red_ips": [], "blue_ips": [], "all_ips": []}
+            for r in rows:
+                vip = (r["vpn_ip"] or "").strip()
+                if not vip.startswith("10.8."):
+                    continue
+                s = r["scenario_slug"]
+                if s not in out_by_sc:
+                    continue
+                if r["side"] == "red":
+                    # Exclude completed Red peers
+                    comp, _, _ = _get_red_user_completion(conn, int(r["id"]), {"side": "red", "scenario_id": r["scenario_id"]}, r["red_completed_at"])
+                    if comp:
+                        continue
+                    if vip not in out_by_sc[s]["red_ips"]:
+                        out_by_sc[s]["red_ips"].append(vip)
+                elif r["side"] == "blue":
+                    if vip not in out_by_sc[s]["blue_ips"]:
+                        out_by_sc[s]["blue_ips"].append(vip)
+                if vip not in out_by_sc[s]["all_ips"]:
+                    out_by_sc[s]["all_ips"].append(vip)
+            if slug == "all":
+                return {"scenarios": out_by_sc}
+            return out_by_sc[slug]
+        finally:
+            conn.close()
+
+    payload = await asyncio.to_thread(_fetch_allowed)
+    return JSONResponse(payload)
+
+
 @app.get("/api/internal/emergency-reset/{scenario_slug}")
 async def internal_emergency_reset_seq(request: Request, scenario_slug: str):
-    if request.headers.get("x-forwarded-for"):
-        raise HTTPException(status_code=403, detail="Internal only")
+    _require_internal_token(request)
 
     def _get_seq():
         conn = get_conn()
@@ -2570,16 +2764,15 @@ async def internal_emergency_reset_seq(request: Request, scenario_slug: str):
 
     seq = await asyncio.to_thread(_get_seq)
     _emergency_reset_seq[scenario_slug] = max(_emergency_reset_seq.get(scenario_slug, 0), seq)
-    return PlainTextResponse(str(seq))
+    return JSONResponse({"seq": seq})
 
 
 @app.post("/api/internal/emergency-reset/{scenario_slug}/ack")
-async def internal_emergency_reset_ack(request: Request, scenario_slug: str):
-    if request.headers.get("x-forwarded-for"):
-        raise HTTPException(status_code=403, detail="Internal only")
+async def internal_emergency_reset_ack(request: Request, scenario_slug: str, seq: int = Query(0)):
+    _require_internal_token(request)
     raw = (await request.body()).decode("utf-8", errors="ignore").strip()
-    seq = _parse_int(raw) or _emergency_reset_seq.get(scenario_slug, 0)
-    _emergency_ack_seq[scenario_slug] = max(_emergency_ack_seq.get(scenario_slug, 0), seq)
+    seq_val = seq or _parse_int(raw) or _emergency_reset_seq.get(scenario_slug, 0)
+    _emergency_ack_seq[scenario_slug] = max(_emergency_ack_seq.get(scenario_slug, 0), seq_val)
     ev = _emergency_ack_events.get(scenario_slug)
     if ev and _emergency_ack_seq[scenario_slug] >= _emergency_reset_seq.get(scenario_slug, 0):
         ev.set()
@@ -2595,7 +2788,9 @@ async def blue_emergency_firewall_reset(request: Request):
     scenario_slug = team.get("scenario_slug") or "scenario-1"
 
     def _log_reset(conn):
-        match = conn.execute("SELECT id FROM matches LIMIT 1").fetchone()
+        match = conn.execute("SELECT id, state FROM matches LIMIT 1").fetchone()
+        if not match or match["state"] != "RUNNING":
+            return {"status": "locked", "state": match["state"] if match else "DRAFT"}
         ts_key = f"panic:{match['id']}:{team['team_id']}:{int(time.time() // 30)}"
         add_ledger_entry(
             conn,
@@ -2626,17 +2821,24 @@ async def blue_emergency_firewall_reset(request: Request):
         return int(row["emergency_reset_seq"]) if row else 1
 
     target_seq = await asyncio.to_thread(execute_write_tx, _log_reset)
+    if isinstance(target_seq, dict) and target_seq.get("status") == "locked":
+        msg_l = f"Match is currently {target_seq.get('state')} — Emergency Reset is only available while RUNNING."
+        return RedirectResponse(f"/workspace?error={urllib.parse.quote_plus(msg_l)}", status_code=303)
     invalidate_live_caches()
 
-    # Signal target siem_shipper agent to execute /usr/local/bin/emergency_firewall_reset.sh & wait up to 3.0s for ack
+    # Signal target agent to execute /usr/local/bin/emergency_firewall_reset.sh & wait up to 5.0s for ack
     _emergency_reset_seq[scenario_slug] = target_seq
     ev = _emergency_ack_events.setdefault(scenario_slug, asyncio.Event())
     ev.clear()
+    acked = True
     try:
         if _emergency_ack_seq.get(scenario_slug, 0) < target_seq:
-            await asyncio.wait_for(ev.wait(), timeout=3.0)
+            await asyncio.wait_for(ev.wait(), timeout=5.0)
     except asyncio.TimeoutError:
+        acked = False
         logger.warning("Timed out waiting for target emergency firewall reset ack on %s (seq=%s)", scenario_slug, target_seq)
+    if not acked:
+        return RedirectResponse("/workspace?error=Emergency+Reset+queued,+but+target+agent+acknowledgement+timed+out.", status_code=303)
 
     await ship_telemetry(
         {
@@ -2731,12 +2933,30 @@ async def doctor_observatory(request: Request, msg: str = "", error: str = ""):
                        ORDER BY CASE sr.status WHEN 'PENDING' THEN 0 ELSE 1 END, sr.id DESC"""
                 ).fetchall()
             ]
+            awaiting_soc_reports = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT sr.*, t.name AS team_name, sc.name AS scenario_name,
+                              (SELECT COUNT(*) FROM soc_report_approvals a
+                               JOIN team_members tm ON tm.user_id = a.user_id AND tm.team_id = sr.team_id
+                               JOIN users u ON u.id = a.user_id
+                               WHERE a.report_id = sr.id AND u.status = 'active') AS approvals_count,
+                              (SELECT COUNT(*) FROM team_members tm
+                               JOIN users u ON u.id = tm.user_id
+                               WHERE tm.team_id = sr.team_id AND u.status = 'active') AS active_member_count
+                       FROM soc_reports sr
+                       JOIN teams t ON t.id = sr.team_id
+                       JOIN scenarios sc ON sc.id = sr.scenario_id
+                       WHERE sr.status = 'AWAITING_TEAM_APPROVAL'
+                       ORDER BY sr.id DESC"""
+                ).fetchall()
+            ]
             lb_bundle = get_structured_leaderboards(conn)
-            return match, scenarios, lb_bundle, events, services, patches, missions, pending_requests, users, soc_reports
+            return match, scenarios, lb_bundle, events, services, patches, missions, pending_requests, users, soc_reports, awaiting_soc_reports
         finally:
             conn.close()
 
-    match, scenarios, lb_bundle, events, services, patches, missions, pending_requests, users, soc_reports = await asyncio.to_thread(_load_doc)
+    match, scenarios, lb_bundle, events, services, patches, missions, pending_requests, users, soc_reports, awaiting_soc_reports = await asyncio.to_thread(_load_doc)
     return templates.TemplateResponse(
         "doctor.html",
         {
@@ -2748,6 +2968,8 @@ async def doctor_observatory(request: Request, msg: str = "", error: str = ""):
             "red_leaderboard": lb_bundle["red_leaderboard"],
             "blue_leaderboard": lb_bundle["blue_leaderboard"],
             "unified_leaderboard": lb_bundle["unified_leaderboard"],
+            "purple_leaderboard": lb_bundle["purple_leaderboard"],
+            "purple_awards": lb_bundle["purple_awards"],
             "best_red": lb_bundle["best_red"],
             "best_blue": lb_bundle["best_blue"],
             "best_overall": lb_bundle["best_overall"],
@@ -2761,6 +2983,7 @@ async def doctor_observatory(request: Request, msg: str = "", error: str = ""):
             "pending_requests": pending_requests,
             "users": users,
             "soc_reports": soc_reports,
+            "awaiting_soc_reports": awaiting_soc_reports,
             "msg": msg,
             "error": error,
         },
@@ -2779,8 +3002,32 @@ async def doctor_match_state(request: Request, new_state: str = Form("")):
             return False, cur_state
         now = utc_now()
         if new_state == "RUNNING":
-            nxt = (datetime.now(timezone.utc) + timedelta(seconds=int(match["round_seconds"]))).strftime("%Y-%m-%d %H:%M:%S")
-            conn.execute("UPDATE matches SET state='RUNNING', started_at=COALESCE(started_at, ?), next_check_at=? WHERE id=?", (now, nxt, match["id"]))
+            now_dt = datetime.now(timezone.utc)
+            nxt = (now_dt + timedelta(seconds=int(match["round_seconds"]))).strftime("%Y-%m-%d %H:%M:%S")
+            new_started_at = match["started_at"] or now
+            if cur_state == "PAUSED" and match["started_at"] and match["paused_at"]:
+                try:
+                    st_dt = datetime.strptime(match["started_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                    p_dt = datetime.strptime(match["paused_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                    pause_delta = max(timedelta(0), now_dt - p_dt)
+                    new_started_at = (st_dt + pause_delta).strftime("%Y-%m-%d %H:%M:%S")
+                except Exception:
+                    pass
+            conn.execute(
+                "UPDATE matches SET state='RUNNING', started_at=?, paused_at=NULL, next_check_at=? WHERE id=?",
+                (new_started_at, nxt, match["id"]),
+            )
+            # Freeze eligible roster counts at initial match start (CA-TEST-008)
+            if not match["started_at"]:
+                conn.execute(
+                    """UPDATE teams
+                       SET frozen_member_count = (
+                           SELECT COUNT(*) FROM team_members tm
+                           JOIN users u ON u.id = tm.user_id
+                           WHERE tm.team_id = teams.id AND u.status = 'active'
+                       )
+                       WHERE frozen_member_count IS NULL"""
+                )
         elif new_state == "PAUSED":
             conn.execute("UPDATE matches SET state='PAUSED', paused_at=? WHERE id=?", (now, match["id"]))
         elif new_state == "FINISHED":
@@ -2847,12 +3094,30 @@ async def doctor_add_mission(
             (sc_id, target_name, title.strip(), description.strip(), diff, pts, mitre_id.strip(), service.strip(), hint_text.strip(), hcost, hash_flag(flag_plaintext), utc_now()),
         )
         record_event(conn, match["id"], "MISSION_ADDED", user["username"], f"Added mission '{title.strip()}' ({pts} pts, {mitre_id})")
-        return True
+        reopen_rows = conn.execute(
+            """SELECT u.id, u.username, t.scenario_id
+               FROM users u
+               JOIN team_members tm ON tm.user_id = u.id
+               JOIN teams t ON t.id = tm.team_id
+               WHERE u.status = 'active' AND u.red_completed_at IS NOT NULL AND t.side = 'red'"""
+            + ("" if sc_id is None else " AND t.scenario_id = ?"),
+            () if sc_id is None else (sc_id,),
+        ).fetchall()
+        reopened_peers = []
+        for rr in reopen_rows:
+            comp, _, _ = _get_red_user_completion(conn, int(rr["id"]), {"side": "red", "scenario_id": rr["scenario_id"]}, None)
+            if not comp:
+                conn.execute("UPDATE users SET red_completed_at = NULL WHERE id = ?", (rr["id"],))
+                reopened_peers.append(f"red-{rr['username']}")
+        return True, reopened_peers
 
-    ok = await asyncio.to_thread(execute_write_tx, _add)
-    if not ok:
+    add_res = await asyncio.to_thread(execute_write_tx, _add)
+    if not add_res or (isinstance(add_res, tuple) and not add_res[0]):
         return RedirectResponse("/doctor?error=Invalid+scenario+ID", status_code=303)
     invalidate_live_caches(all_users=True)
+    if isinstance(add_res, tuple) and add_res[1]:
+        for peer_name in add_res[1]:
+            await _set_wg_peer_enabled(peer_name, True)
     return RedirectResponse("/doctor?msg=Mission+and+hashed+flag+added+successfully", status_code=303)
 
 
@@ -2891,7 +3156,7 @@ async def blue_submit_soc_report(
     service_name: str = Form(""),
     attack_type: str = Form(""),
     containment_action: str = Form(""),
-    screenshot: UploadFile | None = File(None),
+    screenshot: list[UploadFile] = File(default=[]),
 ):
     wants_json = "application/json" in (request.headers.get("accept", "") or "").lower()
     user = await get_current_user_async(request)
@@ -2903,86 +3168,88 @@ async def blue_submit_soc_report(
             return JSONResponse({"ok": False, "message": msg_text}, status_code=status_code)
         return RedirectResponse(f"/workspace?error={urllib.parse.quote_plus(msg_text)}", status_code=303)
 
-    if screenshot is None or not (screenshot.filename or "").strip():
-        return _err("Screenshot file is required")
-
-    ext = Path(screenshot.filename or "proof.png").suffix.lower()
-    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-        return _err("Screenshot must be PNG, JPG, or WEBP")
-
-    data = await screenshot.read()
-    if not data or len(data) > 6 * 1024 * 1024:
-        return _err("Screenshot empty or exceeds 6MB limit")
-
-    if not _validate_image_magic(data, ext):
-        return _err("Invalid image file content (magic bytes mismatch)")
+    valid_uploads = [f for f in (screenshot or []) if f is not None and (f.filename or "").strip()]
+    if not valid_uploads:
+        return _err("At least one screenshot file is required")
+    if len(valid_uploads) > 5:
+        return _err("Maximum 5 screenshots allowed per SOC submission")
 
     if not containment_action.strip():
         return _err("Containment description is required")
 
     pk_raw = problem_key.strip()
     mid_raw = mission_id.strip()
-    explicit_problem = bool(pk_raw or mid_raw)
-    if not explicit_problem and (not service_name.strip() or not attack_type.strip()):
-        return _err("All SOC report fields are required")
+    if not mid_raw and not pk_raw:
+        return _err("A valid unlocked mission/problem must be selected")
 
     team = user["team"]
     team_id = int(team["team_id"])
     tier_norm = "advanced" if fix_tier.strip().lower() == "advanced" else "basic"
-    safe_name = f"soc_{team_id}_{secrets.token_hex(8)}{ext}"
+
+    validated_files: list[tuple[str, bytes]] = []
+    for up in valid_uploads:
+        ext = Path(up.filename or "proof.png").suffix.lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            return _err("All screenshots must be PNG, JPG, WEBP, or GIF")
+        data = await up.read()
+        if not data or len(data) > 6 * 1024 * 1024:
+            return _err("Each screenshot must be non-empty and under 6MB")
+        if not _validate_image_magic(data, ext):
+            return _err("Invalid image file content (magic bytes mismatch)")
+        validated_files.append((f"soc_{team_id}_{secrets.token_hex(8)}{ext}", data))
+
+    safe_name = ",".join(fn for fn, _ in validated_files)
 
     def _validate_and_save():
         def _tx(conn):
+            match_ctx = get_match_context(conn)
+            if match_ctx.get("state") != "RUNNING":
+                return {"status": "error", "msg": f"Match is currently {match_ctx.get('state')} — SOC submissions require RUNNING state"}
+
             resolved_mission = None
-            resolved_mid: int | None = None
-            resolved_pk = ""
-            resolved_service = service_name.strip()[:80]
-            resolved_attack = attack_type.strip()[:120]
+            active_missions = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT * FROM missions
+                       WHERE is_active = 1 AND target_name != 'juiceshop_auto'
+                         AND (scenario_id IS NULL OR scenario_id = ?)""",
+                    (team["scenario_id"],),
+                ).fetchall()
+            ]
+            if mid_raw:
+                mid_parsed = _parse_int(mid_raw)
+                if mid_parsed is None or mid_parsed <= 0:
+                    return {"status": "error", "msg": "Invalid mission ID"}
+                resolved_mission = next((m for m in active_missions if int(m["id"]) == mid_parsed), None)
+            if not resolved_mission and pk_raw:
+                resolved_mission = next(
+                    (m for m in active_missions if _problem_key_for_mission(m) == pk_raw),
+                    None,
+                )
+            if not resolved_mission:
+                return {"status": "error", "msg": "Selected remediation problem not found in your scenario"}
 
-            if explicit_problem:
-                active_missions = [
-                    dict(r)
-                    for r in conn.execute(
-                        """SELECT * FROM missions
-                           WHERE is_active = 1 AND target_name != 'juiceshop_auto'
-                             AND (scenario_id IS NULL OR scenario_id = ?)""",
-                        (team["scenario_id"],),
-                    ).fetchall()
-                ]
-                if mid_raw:
-                    mid_parsed = _parse_int(mid_raw)
-                    if mid_parsed is None or mid_parsed <= 0:
-                        return {"status": "error", "msg": "Invalid mission ID"}
-                    resolved_mission = next((m for m in active_missions if int(m["id"]) == mid_parsed), None)
-                if not resolved_mission and pk_raw:
-                    resolved_mission = next(
-                        (m for m in active_missions if _problem_key_for_mission(m) == pk_raw),
-                        None,
-                    )
-                if not resolved_mission:
-                    return {"status": "error", "msg": "Selected remediation problem not found in your scenario"}
+            resolved_mid = int(resolved_mission["id"])
+            canonical_pk = _problem_key_for_mission(resolved_mission)
+            if pk_raw and pk_raw != canonical_pk:
+                return {"status": "error", "msg": "Invalid or mismatched problem key for selected mission"}
+            resolved_pk = canonical_pk
 
-                resolved_mid = int(resolved_mission["id"])
-                resolved_pk = pk_raw or _problem_key_for_mission(resolved_mission)
-                captured = conn.execute(
-                    """SELECT 1
-                       FROM submissions s
-                       JOIN teams t ON t.id = s.team_id
-                       WHERE t.scenario_id = ? AND t.side = 'red' AND s.mission_id = ? AND s.is_correct = 1
-                       LIMIT 1""",
-                    (team["scenario_id"], resolved_mid),
-                ).fetchone()
-                if not captured:
-                    return {
-                        "status": "error",
-                        "msg": "Problem is locked until Red Team captures that flag in your scenario",
-                    }
-                if not resolved_service:
-                    resolved_service = f"{resolved_mission['service']} ({resolved_mission['title']})"[:80]
-                if not resolved_attack:
-                    resolved_attack = f"{resolved_mission['title']} ({resolved_mission['mitre_id']})"[:120]
-            else:
-                resolved_pk = _infer_legacy_problem_key(resolved_service, resolved_attack)
+            captured = conn.execute(
+                """SELECT 1
+                   FROM submissions s
+                   JOIN teams t ON t.id = s.team_id
+                   WHERE t.scenario_id = ? AND t.side = 'red' AND s.mission_id = ? AND s.is_correct = 1
+                   LIMIT 1""",
+                (team["scenario_id"], resolved_mid),
+            ).fetchone()
+            if not captured:
+                return {
+                    "status": "error",
+                    "msg": "Problem is locked until Red Team captures that flag in your scenario",
+                }
+            resolved_service = (service_name.strip() or f"{resolved_mission['service']} ({resolved_mission['title']})")[:80]
+            resolved_attack = (attack_type.strip() or f"{resolved_mission['title']} ({resolved_mission['mitre_id']})")[:120]
 
             existing_approved = conn.execute(
                 "SELECT id FROM soc_reports WHERE team_id = ? AND problem_key = ? AND status = 'APPROVED' LIMIT 1",
@@ -2995,9 +3262,9 @@ async def blue_submit_soc_report(
                 }
 
             SOC_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-            (SOC_UPLOAD_DIR / safe_name).write_bytes(data)
+            for fn, raw_bytes in validated_files:
+                (SOC_UPLOAD_DIR / fn).write_bytes(raw_bytes)
 
-            match_ctx = get_match_context(conn)
             is_alternate = 0
 
             k_blue = int(
@@ -3217,6 +3484,107 @@ async def blue_agree_soc_report(request: Request, report_id: int):
     )
 
 
+@app.post("/api/blue/soc-reports/{report_id}/withdraw")
+async def blue_withdraw_soc_report(request: Request, report_id: int):
+    """Submitter-only draft withdrawal for stuck/mistaken SOC reports (rejects approved/reviewed)."""
+    wants_json = "application/json" in (request.headers.get("accept", "") or "").lower()
+    user = await get_current_user_async(request)
+    if not user or not user["team"] or user["team"]["side"] != "blue":
+        raise HTTPException(status_code=403, detail="Only Blue Team members can withdraw SOC drafts.")
+
+    team = user["team"]
+    uid = int(user["id"])
+
+    def _do_withdraw(conn):
+        rep = conn.execute("SELECT * FROM soc_reports WHERE id = ?", (report_id,)).fetchone()
+        if not rep:
+            return "not_found"
+        if int(rep["team_id"]) != int(team["team_id"]) or int(rep["user_id"]) != uid:
+            return "forbidden"
+        if rep["status"] not in ("AWAITING_TEAM_APPROVAL", "PENDING"):
+            return "locked"
+        upd = conn.execute(
+            "UPDATE soc_reports SET status = 'WITHDRAWN', admin_note = 'Withdrawn by submitter' WHERE id = ? AND status IN ('AWAITING_TEAM_APPROVAL', 'PENDING')",
+            (report_id,),
+        )
+        if upd.rowcount != 1:
+            return "locked"
+        match = conn.execute("SELECT id FROM matches LIMIT 1").fetchone()
+        record_event(
+            conn,
+            match["id"],
+            "SOC_EVIDENCE_WITHDRAWN",
+            user["username"],
+            f"Withdrew SOC draft #{report_id} ({rep['service_name']}, prev={rep['status']})",
+            scenario_id=team["scenario_id"],
+            team_name=team["team_name"],
+            framework_tag="SOC-IR",
+        )
+        return "ok"
+
+    st = await asyncio.to_thread(execute_write_tx, _do_withdraw)
+    if st == "not_found":
+        raise HTTPException(status_code=404, detail="SOC report not found")
+    if st == "forbidden":
+        raise HTTPException(status_code=403, detail="Only the original submitter can withdraw this draft")
+    if st == "locked":
+        if wants_json:
+            return JSONResponse({"ok": False, "message": "Cannot withdraw an already reviewed/approved report"}, status_code=409)
+        return RedirectResponse("/workspace?error=Cannot+withdraw+reviewed+report", status_code=303)
+    invalidate_live_caches()
+    if wants_json:
+        return JSONResponse({"ok": True, "report_id": report_id, "status": "WITHDRAWN"})
+    return RedirectResponse(f"/workspace?msg=SOC+draft+%23{report_id}+withdrawn.", status_code=303)
+
+
+@app.post("/doctor/soc-reports/{report_id}/force-promote")
+async def doctor_force_promote_soc_report(request: Request, report_id: int, reason: str = Form("Admin AFK consensus override")):
+    """Admin-only AFK escape hatch: moves AWAITING_TEAM_APPROVAL -> PENDING (never auto-approves or grants points)."""
+    wants_json = "application/json" in (request.headers.get("accept", "") or "").lower()
+    user = await _require_doctor_async(request)
+    clean_reason = (reason or "Admin AFK consensus override").strip()[:200]
+
+    def _do_promote(conn):
+        rep = conn.execute(
+            "SELECT sr.*, t.name AS team_name FROM soc_reports sr JOIN teams t ON t.id = sr.team_id WHERE sr.id = ?",
+            (report_id,),
+        ).fetchone()
+        if not rep:
+            return "not_found", None
+        if rep["status"] != "AWAITING_TEAM_APPROVAL":
+            return "not_awaiting", rep["status"]
+        upd = conn.execute(
+            "UPDATE soc_reports SET status = 'PENDING', admin_note = ? WHERE id = ? AND status = 'AWAITING_TEAM_APPROVAL'",
+            (f"Force-promoted by {user['username']} ({utc_now()}): {clean_reason}", report_id),
+        )
+        if upd.rowcount != 1:
+            return "not_awaiting", rep["status"]
+        match = conn.execute("SELECT id FROM matches LIMIT 1").fetchone()
+        record_event(
+            conn,
+            match["id"],
+            "SOC_FORCE_PROMOTED",
+            user["username"],
+            f"Force-promoted SOC report #{report_id} ({rep['team_name']}, AWAITING_TEAM_APPROVAL -> PENDING): {clean_reason}",
+            scenario_id=rep["scenario_id"],
+            team_name=rep["team_name"],
+            framework_tag="SOC-IR",
+        )
+        return "ok", rep["team_name"]
+
+    st, meta = await asyncio.to_thread(execute_write_tx, _do_promote)
+    if st == "not_found":
+        raise HTTPException(status_code=404, detail="SOC report not found")
+    if st == "not_awaiting":
+        if wants_json:
+            return JSONResponse({"ok": False, "message": f"Report is in state {meta}, not AWAITING_TEAM_APPROVAL"}, status_code=409)
+        return RedirectResponse(f"/doctor?error=Report+is+already+{meta}", status_code=303)
+    invalidate_live_caches()
+    if wants_json:
+        return JSONResponse({"ok": True, "report_id": report_id, "previous_status": "AWAITING_TEAM_APPROVAL", "status": "PENDING", "reason": clean_reason})
+    return RedirectResponse(f"/doctor?msg=Report+%23{report_id}+force-promoted+to+PENDING+review+queue.", status_code=303)
+
+
 @app.get("/api/soc-uploads/{filename}")
 async def serve_soc_upload(request: Request, filename: str):
     user = await get_current_user_async(request)
@@ -3299,43 +3667,33 @@ async def doctor_review_soc_report(
         effective_alternate = 1 if (int(rep["is_alternate"] or 0) == 1 or len(existing_approved) > 0) else 0
 
         if decision == "approve":
+            if existing_approved:
+                return "already_problem_approved", None, rep["team_name"], {}
             if pts_val is not None:
                 base_pts = max(-1000, min(2000, pts_val))
-            elif effective_alternate and not revoke_flag:
-                base_pts = 0
             else:
                 base_pts = int(rep["estimated_points"] or 100)
 
             net_pts = max(-1000, min(2000, base_pts + adj_pts))
             revoked_total = 0
-            if existing_approved and revoke_flag:
-                revoked_total = sum(int(r["points_awarded"] or 0) for r in existing_approved)
-                if revoked_total != 0:
-                    add_ledger_entry(
-                        conn,
-                        match_id=match["id"],
-                        scenario_id=rep["scenario_id"],
-                        team_id=rep["team_id"],
-                        event_type="SOC_EVIDENCE_REVOKED",
-                        points_delta=-revoked_total,
-                        idempotency_key=f"soc_revoke:{rid}",
-                        reference_id=f"soc-{rid}",
-                        evidence=f"Revoked prior approved SOC points for '{pk or rep['service_name']}'",
-                    )
-                conn.execute(
-                    "UPDATE soc_reports SET status='SUPERSEDED' WHERE team_id = ? AND problem_key = ? AND status = 'APPROVED' AND id != ?",
-                    (rep["team_id"], pk, rid),
-                )
 
             upd = conn.execute(
                 """UPDATE soc_reports
                    SET status='APPROVED', points_awarded=?, points_delta=?, prior_points_revoked=?,
-                       is_alternate=?, admin_note=?, reviewed_at=?
+                       is_alternate=0, admin_note=?, reviewed_at=?
                    WHERE id=? AND status='PENDING'""",
-                (net_pts, adj_pts, revoked_total, effective_alternate, admin_note.strip()[:200], now, rid),
+                (net_pts, adj_pts, revoked_total, admin_note.strip()[:200], now, rid),
             )
             if upd.rowcount != 1:
                 return "already", None, None, {}
+            # Auto-close any concurrent duplicate PENDING/AWAITING reports for this same problem_key
+            if pk:
+                conn.execute(
+                    """UPDATE soc_reports
+                       SET status='SUPERSEDED', admin_note='Closed automatically (problem already approved)'
+                       WHERE team_id = ? AND problem_key = ? AND id != ? AND status IN ('PENDING', 'AWAITING_TEAM_APPROVAL')""",
+                    (rep["team_id"], pk, rid),
+                )
             if net_pts != 0:
                 add_ledger_entry(
                     conn,
@@ -3403,6 +3761,10 @@ async def doctor_review_soc_report(
         if wants_json:
             return JSONResponse({"ok": False, "message": "Cannot review: awaiting full Blue Team consensus"}, status_code=400)
         return RedirectResponse("/doctor?error=Cannot+review:+awaiting+full+Blue+Team+consensus", status_code=303)
+    if status_res == "already_problem_approved":
+        if wants_json:
+            return JSONResponse({"ok": False, "message": "This problem was already approved for this team (duplicate blocked)"}, status_code=409)
+        return RedirectResponse("/doctor?error=Problem+already+approved+for+this+team", status_code=303)
     if status_res == "already":
         if wants_json:
             return JSONResponse({"ok": False, "message": "SOC report already reviewed"}, status_code=409)
@@ -3431,6 +3793,7 @@ async def doctor_reset_session(request: Request):
         conn.execute("DELETE FROM patch_checks")
         conn.execute("DELETE FROM soc_report_approvals")
         conn.execute("DELETE FROM soc_reports")
+        conn.execute("DELETE FROM final_assessments")
         conn.execute("DELETE FROM events")
         conn.execute("DELETE FROM missions WHERE target_name = 'juiceshop_auto'")
         conn.execute("UPDATE users SET red_completed_at = NULL")
@@ -3447,6 +3810,65 @@ async def doctor_reset_session(request: Request):
     return RedirectResponse("/doctor?msg=Session+reset+to+ZERO+cleanly!+Ready+to+Start+a+new+match.", status_code=303)
 
 
+@app.post("/doctor/assessment/save")
+async def doctor_save_assessment(
+    request: Request,
+    scenario_id: int = Form(...),
+    report_score: float = Form(0.0),
+    presentation_score: float = Form(0.0),
+    qa_score: float = Form(0.0),
+    instructor_notes: str = Form(""),
+    is_finalized: str = Form(""),
+):
+    """Doctor/Admin-only scorecard save for a Purple Team (Scenario 1/2/3). Validates bounds & logs audit event."""
+    user = await _require_doctor_async(request)
+    rep = max(0.0, min(50.0, round(float(report_score), 2)))
+    pres = max(0.0, min(30.0, round(float(presentation_score), 2)))
+    qa = max(0.0, min(20.0, round(float(qa_score), 2)))
+    notes = (instructor_notes or "").strip()[:2000]
+    fin = 1 if str(is_finalized).lower() in ("1", "true", "on", "yes") else 0
+
+    def _do_save(conn):
+        match = conn.execute("SELECT id FROM matches ORDER BY id DESC LIMIT 1").fetchone()
+        if not match:
+            raise HTTPException(status_code=400, detail="No active match")
+        sc = conn.execute("SELECT id, slug, name FROM scenarios WHERE id = ?", (scenario_id,)).fetchone()
+        if not sc:
+            raise HTTPException(status_code=404, detail="Scenario not found")
+        now_s = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            """INSERT INTO final_assessments
+               (match_id, scenario_id, report_score, presentation_score, qa_score, instructor_notes, is_finalized, updated_by, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(match_id, scenario_id) DO UPDATE SET
+                 report_score = excluded.report_score,
+                 presentation_score = excluded.presentation_score,
+                 qa_score = excluded.qa_score,
+                 instructor_notes = excluded.instructor_notes,
+                 is_finalized = excluded.is_finalized,
+                 updated_by = excluded.updated_by,
+                 updated_at = excluded.updated_at""",
+            (match["id"], scenario_id, rep, pres, qa, notes, fin, user["username"], now_s),
+        )
+        total = round(rep + pres + qa, 2)
+        record_event(
+            conn,
+            match["id"],
+            "ASSESSMENT_SAVED",
+            user["username"],
+            f"Saved Final Assessment for {sc['name']}: Report={rep}/50, Pres={pres}/30, QA={qa}/20 (Total={total}/100, Finalized={bool(fin)})",
+            scenario_id=scenario_id,
+        )
+        return sc["name"], total
+
+    sc_name, total = await asyncio.to_thread(execute_write_tx, _do_save)
+    invalidate_live_caches(all_users=True)
+    return RedirectResponse(
+        f"/doctor?msg=Saved+assessment+for+{sc_name.replace(' ', '+')}+({total}/100).#final-assessment",
+        status_code=303,
+    )
+
+
 @app.post("/doctor/start-new")
 async def doctor_start_new(request: Request):
     """Full Factory Wipe: removes all students, teams, join requests, scores, uploads, and wg-easy peers; keeps only Doctor account & custom flags."""
@@ -3461,6 +3883,7 @@ async def doctor_start_new(request: Request):
         conn.execute("DELETE FROM patch_checks")
         conn.execute("DELETE FROM soc_report_approvals")
         conn.execute("DELETE FROM soc_reports")
+        conn.execute("DELETE FROM final_assessments")
         conn.execute("DELETE FROM events")
         conn.execute("DELETE FROM join_requests")
         conn.execute("DELETE FROM team_members")
@@ -3575,38 +3998,42 @@ async def export_report(request: Request, fmt: str = Query("html")):
         try:
             match = get_match_context(conn)
             leaderboard = get_leaderboard_data(conn)
-            patches = [
+            soc_remediations = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT p.*, sc.name AS scenario_name FROM patch_checks p JOIN scenarios sc ON sc.id = p.scenario_id ORDER BY p.scenario_id, p.vuln_name"
+                    """SELECT sr.*, t.name AS team_name, sc.name AS scenario_name
+                       FROM soc_reports sr
+                       JOIN teams t ON t.id = sr.team_id
+                       JOIN scenarios sc ON sc.id = sr.scenario_id
+                       ORDER BY sr.scenario_id, sr.id ASC"""
                 ).fetchall()
             ]
             events = [dict(r) for r in conn.execute("SELECT * FROM events ORDER BY id ASC").fetchall()]
             ledger = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT sl.*, t.name AS team_name FROM score_ledger sl JOIN teams t ON t.id = sl.team_id ORDER BY sl.id DESC LIMIT 100"
+                    "SELECT sl.*, t.name AS team_name FROM score_ledger sl JOIN teams t ON t.id = sl.team_id ORDER BY sl.id DESC LIMIT 1000"
                 ).fetchall()
             ]
-            return match, leaderboard, patches, events, ledger
+            return match, leaderboard, soc_remediations, events, ledger
         finally:
             conn.close()
 
-    match, leaderboard, patches, events, ledger = await asyncio.to_thread(_load_report)
+    match, leaderboard, soc_remediations, events, ledger = await asyncio.to_thread(_load_report)
     if fmt == "md":
         lines = [
             f"# CYBER ARENA — Final Match Report ({match['name']})",
             f"- **State**: `{match['state']}` | **Rounds Completed**: `{match['current_round']}` | **Generated (UTC)**: `{utc_now()}`",
             "",
             "## 1. Final Global Leaderboard",
-            "| Rank | Team | Side | Scenario | Score | Flags | Vulns Patched |",
+            "| Rank | Team | Side | Scenario | Score | Flags | Remediated |",
             "|---|---|---|---|---:|---:|---:|",
         ]
         for idx, t in enumerate(leaderboard, 1):
             lines.append(f"| {idx} | {t['name']} | {t['side'].upper()} | {t['scenario_name'] or '-'} | {t['score']} | {t['flags_captured']} | {t['vulns_patched']} |")
-        lines += ["", "## 2. Vulnerability Remediation Matrix (MITRE ATT&CK / SOC Containment)", "| Scenario | Vulnerability | MITRE ID | Status | Points |", "|---|---|---|---|---:|"]
-        for p in patches:
-            lines.append(f"| {p['scenario_name']} | {p['vuln_name']} | {p['mitre_id']} | {p['status']} | {p['points_awarded']} |")
+        lines += ["", "## 2. Verified Blue Team SOC Remediations", "| Scenario | Squad | Problem | Tier | Status | Points | Action |", "|---|---|---|---|---|---:|---|"]
+        for sr in soc_remediations:
+            lines.append(f"| {sr['scenario_name']} | {sr['team_name']} | {sr['service_name']} | {(sr['fix_tier'] or 'basic').upper()} | {sr['status']} | {sr['points_awarded'] or 0} | {sr['containment_action']} |")
         lines += ["", "## 3. Chronological Audit Timeline"]
         for e in events:
             lines.append(f"- `{e['created_at']}` | **{e['event_type']}** | {e['actor']} ({e['team_name']}) — {e['description']} `{e['framework_tag']}`")
@@ -3616,7 +4043,7 @@ async def export_report(request: Request, fmt: str = Query("html")):
         )
     return templates.TemplateResponse(
         "report.html",
-        {"request": request, "match": match, "leaderboard": leaderboard, "patches": patches, "events": events, "ledger": ledger, "generated_at": utc_now()},
+        {"request": request, "match": match, "leaderboard": leaderboard, "soc_remediations": soc_remediations, "events": events, "ledger": ledger, "generated_at": utc_now()},
     )
 
 

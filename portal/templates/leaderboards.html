@@ -23,6 +23,63 @@
 </div>
 
 <div class="container">
+  <!-- Purple Team Unified Competition Leaderboard (Alpha / Bravo / Charlie) -->
+  <div class="card card-glow-purple" style="margin-bottom:18px;">
+    <div class="flex-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+      <div class="card-title" style="margin-bottom:0;">Purple Team Unified Leaderboard (Shared Red + Blue Score &amp; Final Results)</div>
+      <span class="pill pill-purple">3 PURPLE TEAMS · 40% COMP + 60% ASSESSMENT</span>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:14px;">
+      <div class="kpi-card card-glow-amber">
+        <span class="kpi-label">Arena Champion (Highest Competition)</span>
+        <span class="kpi-value" style="color:var(--amber);font-size:1.15rem;">{{ purple_awards.arena_champion.purple_name if purple_awards and purple_awards.arena_champion else '—' }}</span>
+        <span class="kpi-sub">{{ (purple_awards.arena_champion.competition_score ~ ' pts') if purple_awards and purple_awards.arena_champion else 'Waiting for competition scores' }}</span>
+      </div>
+      <div class="kpi-card card-glow-blue">
+        <span class="kpi-label">Best Security Analysis (Highest Assessment)</span>
+        <span class="kpi-value" style="color:var(--cyan);font-size:1.15rem;">{{ purple_awards.best_security_analysis.purple_name if purple_awards and purple_awards.best_security_analysis else '—' }}</span>
+        <span class="kpi-sub">{{ (purple_awards.best_security_analysis.assessment_total ~ '/100') if purple_awards and purple_awards.best_security_analysis else 'Pending Instructor Assessment' }}</span>
+      </div>
+      <div class="kpi-card card-glow-green">
+        <span class="kpi-label">Best Purple Team (40% Comp + 60% Assess)</span>
+        <span class="kpi-value" style="color:var(--matrix);font-size:1.15rem;">{{ purple_awards.best_purple_team.purple_name if purple_awards and purple_awards.best_purple_team else '—' }}</span>
+        <span class="kpi-sub">{{ (purple_awards.best_purple_team.final_score ~ '/100 Final') if purple_awards and purple_awards.best_purple_team else 'Pending Final Results' }}</span>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Purple Team</th>
+          <th>Scenario</th>
+          <th>Shared Score</th>
+          <th>Red / Blue Split</th>
+          <th>Flags (FB)</th>
+          <th>Verified SOC</th>
+          <th>Assessment</th>
+          <th>Final (40/60)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pt in purple_leaderboard %}
+        <tr>
+          <td class="mono"><strong>#{{ pt.rank }}</strong></td>
+          <td><strong>{{ pt.purple_name }}</strong></td>
+          <td>{{ pt.scenario_name }}</td>
+          <td class="mono" style="color:var(--matrix);font-weight:700;">{{ pt.competition_score }} pts</td>
+          <td class="mono"><span style="color:#FF6B6B;">R:{{ pt.red_score }}</span> / <span style="color:var(--cyan);">B:{{ pt.blue_score }}</span></td>
+          <td class="mono">{{ pt.flags_captured }}/{{ pt.total_flags }}{% if pt.first_bloods > 0 %} <span class="pill pill-amber">FB:{{ pt.first_bloods }}</span>{% endif %}</td>
+          <td class="mono">{{ pt.verified_remediations }}{% if pt.pending_reviews > 0 %} <span class="muted">({{ pt.pending_reviews }} pending)</span>{% endif %}</td>
+          <td class="mono">{{ pt.assessment_total }}/100{% if pt.is_finalized %} <span class="pill pill-green">FINAL</span>{% endif %}</td>
+          <td class="mono" style="color:var(--amber);font-weight:700;">{{ pt.final_score }}/100</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="muted">No Purple Teams configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
   <div class="kpi-grid">
     <div class="kpi-card card-glow-red">
       <span class="kpi-label">Best Red Team</span>
@@ -35,16 +92,19 @@
       <span class="kpi-sub">{{ best_blue.score ~ ' pts' if best_blue else 'No Blue teams yet' }}</span>
     </div>
     <div class="kpi-card card-glow-green">
-      <span class="kpi-label">Best Overall Team</span>
+      <span class="kpi-label">Best Overall Team (Normalized Index)</span>
       <span class="kpi-value" style="color:var(--matrix);">{{ best_overall.name if best_overall else '—' }}</span>
-      <span class="kpi-sub">{{ best_overall.score ~ ' pts (' ~ best_overall.side|upper ~ ')' if best_overall else 'Waiting for scores' }}</span>
+      <span class="kpi-sub">{{ best_overall.overall_index ~ '/1000 Index · ' ~ best_overall.score ~ ' pts (' ~ best_overall.side|upper ~ ')' if best_overall else 'Waiting for scores' }}</span>
     </div>
   </div>
 
   <div class="card card-glow-green">
-    <div class="card-title">Unified Best-Team Monitor</div>
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div class="card-title" style="margin-bottom:0;">Unified Best-Team Monitor (Normalized 0–1000 Arena Index)</div>
+      <span class="pill pill-amber">AUTO-REFRESH: <span id="lb-refresh-cd">15s</span></span>
+    </div>
     <table>
-      <thead><tr><th>Rank</th><th>Team</th><th>Side</th><th>Scenario</th><th>Total Points</th><th>Flags</th><th>Remediated</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Team</th><th>Side</th><th>Scenario</th><th>Arena Index</th><th>Raw Points</th><th>Flags</th><th>Remediated</th></tr></thead>
       <tbody>
         {% for t in unified_leaderboard %}
         <tr>
@@ -52,12 +112,13 @@
           <td><strong>{{ t.name }}</strong></td>
           <td><span class="pill {{ 'pill-blue' if t.side == 'blue' else 'pill-red' }}">{{ t.side|upper }}</span></td>
           <td>{{ t.scenario_name or '-' }}</td>
+          <td class="mono" style="color:var(--amber);font-weight:700;">{{ t.overall_index }}/1000</td>
           <td class="mono" style="color:var(--matrix);font-weight:700;">{{ t.score }}</td>
           <td class="mono">{{ t.flags_captured }}/{{ t.total_missions }}</td>
           <td class="mono">{{ t.vulns_patched }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="muted">No teams registered yet.</td></tr>
+        <tr><td colspan="8" class="muted">No teams registered yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -73,18 +134,20 @@
           <span class="pill pill-red">{{ rt.score }} pts · {{ rt.flags_captured }}/{{ rt.total_missions }} flags</span>
         </div>
         <table>
-          <thead><tr><th>Player</th><th>Points</th><th>Flags</th><th>Hints</th><th>Status</th></tr></thead>
+          <thead><tr><th>Player</th><th>Flag Pts</th><th>First Blood</th><th>Hints</th><th>Total</th><th>Flags</th><th>Status</th></tr></thead>
           <tbody>
             {% for p in rt.players %}
             <tr>
               <td>{{ p.username }}</td>
-              <td class="mono">{{ p.score }}</td>
+              <td class="mono">{{ p.flag_points }}</td>
+              <td class="mono">{% if (p.fb_points or 0) > 0 %}+{{ p.fb_points }} ({{ p.first_bloods }}){% else %}0{% endif %}</td>
+              <td class="mono">{% if (p.hint_cost or 0) > 0 %}-{{ p.hint_cost }}{% else %}0{% endif %}</td>
+              <td class="mono" style="font-weight:700;color:#22c55e;">{{ p.score }}</td>
               <td class="mono">{{ p.flags_solved }}/{{ p.total_missions }}</td>
-              <td class="mono">-{{ p.hint_cost }}</td>
               <td>{% if p.completed %}<span class="pill pill-green">FINISHED</span>{% else %}<span class="pill">ACTIVE</span>{% endif %}</td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="muted">No players</td></tr>
+            <tr><td colspan="7" class="muted">No players</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -115,4 +178,15 @@
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  let _lbSec = 15;
+  const _lbEl = document.getElementById('lb-refresh-cd');
+  setInterval(() => {
+    _lbSec -= 1;
+    if (_lbEl) _lbEl.textContent = Math.max(0, _lbSec) + 's';
+    if (_lbSec <= 0) window.location.reload();
+  }, 1000);
+</script>
 {% endblock %}

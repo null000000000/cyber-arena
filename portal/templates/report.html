@@ -42,20 +42,23 @@
     </tbody>
   </table>
 
-  <h2>2. Vulnerability Remediation Matrix (MITRE ATT&amp;CK / SOC Containment)</h2>
+  <h2>2. Verified Blue Team SOC Remediations</h2>
   <table>
-    <thead><tr><th>Scenario</th><th>Vulnerability</th><th>MITRE ID</th><th>Status</th><th>Remediation Points</th><th>Evidence</th></tr></thead>
+    <thead><tr><th>Scenario</th><th>Squad</th><th>Problem</th><th>Tier</th><th>Status</th><th>Points</th><th>Containment Action</th></tr></thead>
     <tbody>
-      {% for p in patches %}
+      {% for sr in soc_remediations %}
       <tr>
-        <td>{{ p.scenario_name }}</td><td>{{ p.vuln_name }}</td><td><code>{{ p.mitre_id }}</code></td>
-        <td><strong>{{ p.status }}</strong></td><td>+{{ p.points_awarded }}</td><td>{{ p.evidence }}</td>
+        <td>{{ sr.scenario_name }}</td><td><strong>{{ sr.team_name }}</strong></td><td>{{ sr.service_name }}</td>
+        <td>{{ (sr.fix_tier or 'basic')|upper }}</td><td><strong>{{ sr.status }}</strong></td>
+        <td>{{ '+' if (sr.points_awarded or 0) >= 0 else '' }}{{ sr.points_awarded or 0 }}</td><td>{{ sr.containment_action }}</td>
       </tr>
+      {% else %}
+      <tr><td colspan="7">No SOC remediation reports submitted.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 
-  <h2>3. Auditable Score Ledger (Last 100 Entries)</h2>
+  <h2>3. Auditable Score Ledger (Up to 1000 Entries)</h2>
   <table>
     <thead><tr><th>Time (UTC)</th><th>Team</th><th>Event Type</th><th>Delta</th><th>Evidence</th></tr></thead>
     <tbody>

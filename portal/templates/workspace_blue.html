@@ -193,8 +193,8 @@
             </select>
             <label>Remediation Description (What you fixed &amp; how you verified it)</label>
             <textarea name="containment_action" rows="2" placeholder="Describe your containment/remediation steps and verification..." required></textarea>
-            <label>SIEM / Verification Screenshot (PNG, JPG, WEBP — max 6MB)</label>
-            <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp,image/gif" required />
+            <label>SIEM / Verification Screenshots (up to 5 images — PNG, JPG, WEBP, max 6MB each)</label>
+            <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp,image/gif" multiple required />
             <button type="submit" class="btn btn-primary" style="width:100%;">Submit Remediation for Team Consensus</button>
           </form>
           {% endif %}
@@ -243,8 +243,15 @@
                   {% else %}
                   <span class="pill pill-green" style="font-size:10px;">YOU AGREED</span>
                   {% endif %}
+                  {% if sr.user_id == user.id %}
+                  <form method="post" action="/api/blue/soc-reports/{{ sr.id }}/withdraw" style="display:inline;" onsubmit="return confirm('Withdraw this SOC draft?');">
+                    <button type="submit" class="btn btn-sm btn-red">Withdraw Draft</button>
+                  </form>
+                  {% endif %}
                 {% endif %}
-                <a href="/api/soc-uploads/{{ sr.screenshot_filename }}" target="_blank" class="btn btn-sm">View Proof</a>
+                {% for fname in (sr.screenshot_filename or '').split(',') if fname %}
+                <a href="/api/soc-uploads/{{ fname }}" target="_blank" class="btn btn-sm">View Proof{% if (sr.screenshot_filename or '').split(',')|length > 1 %} #{{ loop.index }}{% endif %}</a>
+                {% endfor %}
               </div>
             </td>
           </tr>
@@ -400,5 +407,30 @@ sudo wg-quick down ~/Downloads/wg-arena.conf
   renderScoreChart('score-chart-blue');
   setInterval(() => renderScoreChart('score-chart-blue'), 20000);
   {% if mission_completed %}setTimeout(launchCelebration, 350);{% endif %}
+  // Non-destructive live polling (never calls window.location.reload automatically to preserve open forms & iframes)
+  let _blueInitSnap = null;
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/live/summary');
+      if (!r.ok) return;
+      const d = await r.json();
+      const snap = JSON.stringify({
+        st: d.match?.state,
+        r: d.match?.current_round,
+        sc: d.scenario_flag_counts,
+        me: d.me?.team_score,
+        pr: d.me?.pending_requests_count
+      });
+      if (_blueInitSnap === null) { _blueInitSnap = snap; return; }
+      if (snap !== _blueInitSnap && !document.getElementById('live-update-banner')) {
+        const b = document.createElement('div');
+        b.id = 'live-update-banner';
+        b.className = 'alert alert-ok';
+        b.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,0.6);';
+        b.innerHTML = '<span>Live arena update detected (breach unlock / consensus / score).</span><button class="btn btn-sm btn-green" onclick="window.location.reload()">Refresh View</button>';
+        document.body.appendChild(b);
+      }
+    } catch (e) {}
+  }, 12000);
 </script>
 {% endblock %}

@@ -18,9 +18,19 @@ services:
     depends_on:
       portal:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     networks:
-      - mgmt_net
-      - lab_net
+      mgmt_net: {}
+      lab_net:
+        ipv4_address: 10.99.1.4
+      term_red_net:
+        ipv4_address: 10.97.1.3
+      term_blue_net:
+        ipv4_address: 10.97.2.3
     logging: *default-logging
 
   # =========================================================================
@@ -47,14 +57,17 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-UTC}
-      - ARENA_SECRET_KEY=${ARENA_SECRET_KEY}
+      - ARENA_SECRET_KEY=${ARENA_SECRET_KEY:?ARENA_SECRET_KEY must be set in .env}
       - ADMIN_USERNAME=${ADMIN_USERNAME:-doctor}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-CyberArena2026!}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set in .env}
       - ROUND_SECONDS=${ROUND_SECONDS:-25}
       - WG_HOST=${WG_HOST:-192.168.1.8}
       - WG_PORT=${WG_PORT:-51820}
+      - WG_PASSWORD=${WG_PASSWORD:?WG_PASSWORD must be set in .env}
       - WG_MTU=${WG_MTU:-1280}
-      - FLUENT_BIT_HTTP_URL=http://fluent-bit:9880/arena.telemetry
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set in .env}
+      - FLUENT_BIT_HTTP_URL=http://10.98.0.20:9880/arena.telemetry
+      - WG_EASY_URL=http://10.98.0.250:51821
     volumes:
       - arena_data:/app/data
       - ./backups:/app/backups
@@ -65,8 +78,9 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - mgmt_net
-      - lab_net
+      mgmt_net: {}
+      lab_net:
+        ipv4_address: 10.99.1.5
     deploy:
       resources:
         limits:
@@ -102,8 +116,15 @@ services:
     depends_on:
       - loki
     networks:
-      - mgmt_net
-      - lab_net
+      mgmt_net:
+        ipv4_address: 10.98.0.20
+      telemetry_net:
+        ipv4_address: 10.97.3.2
+    healthcheck:
+      test: ["CMD", "/fluent-bit/bin/fluent-bit", "--version"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
     deploy:
       resources:
         limits:
@@ -131,6 +152,11 @@ services:
       - loki
     networks:
       - mgmt_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -147,8 +173,15 @@ services:
       dockerfile: Dockerfile.blue
     restart: unless-stopped
     networks:
-      - mgmt_net
-      - lab_net
+      term_blue_net:
+        ipv4_address: 10.97.2.2
+      lab_net:
+        ipv4_address: 10.99.1.6
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 10.97.2.2 7681 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -162,8 +195,15 @@ services:
       dockerfile: Dockerfile.red
     restart: unless-stopped
     networks:
-      - mgmt_net
-      - lab_net
+      term_red_net:
+        ipv4_address: 10.97.1.2
+      lab_net:
+        ipv4_address: 10.99.1.7
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 10.97.1.2 7681 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -179,17 +219,18 @@ services:
     restart: unless-stopped
     environment:
       - WG_HOST=${WG_HOST:-192.168.1.8}
-      - PASSWORD=${WG_PASSWORD:-CyberArenaWG2026!}
+      - PASSWORD=${WG_PASSWORD:?WG_PASSWORD must be set in .env}
       - WG_PORT=${WG_PORT:-1194}
       - WG_DEFAULT_ADDRESS=10.8.0.x
       - WG_DEFAULT_DNS=${WG_DEFAULT_DNS:-1.1.1.1}
       - WG_MTU=${WG_MTU:-1280}
       - WG_ALLOWED_IPS=10.99.1.11/32,10.99.1.21/32,10.99.1.31/32
       - WG_PERSISTENT_KEEPALIVE=25
-      # STRICT DEFAULT-DENY FIREWALL: VPN clients can ONLY reach the 3 isolated Metasploitable targets!
-      # Blocks Host LAN (192.168.x.x), MgmtNet (10.98.0.x), Internet, and Peer-to-Peer scanning!
-      - WG_POST_UP=iptables -F FORWARD; iptables -A FORWARD -i eth+ -o wg0 -m state --state RELATED,ESTABLISHED -j ACCEPT; iptables -A FORWARD -i eth+ -o wg0 -s 10.99.1.11 -d 10.8.0.0/24 -j ACCEPT; iptables -A FORWARD -i eth+ -o wg0 -s 10.99.1.21 -d 10.8.0.0/24 -j ACCEPT; iptables -A FORWARD -i eth+ -o wg0 -s 10.99.1.31 -d 10.8.0.0/24 -j ACCEPT; iptables -A FORWARD -i wg0 -o eth+ -d 10.99.1.11 -j ACCEPT; iptables -A FORWARD -i wg0 -o eth+ -d 10.99.1.21 -j ACCEPT; iptables -A FORWARD -i wg0 -o eth+ -d 10.99.1.31 -j ACCEPT; iptables -A FORWARD -i wg0 -j DROP
-      - WG_POST_DOWN=iptables -F FORWARD || true
+      # STRICT FAIL-CLOSED FIREWALL (CA-TEST-010):
+      # Installs app-owned WG_INPUT_GUARD, WG_ACL, and WG_ACL_FAILCLOSED with 100% default-deny on startup.
+      # NEVER flushes global FORWARD chain. Per-peer target access is granted ONLY after authenticated vpn-policy-sync.
+      - WG_POST_UP=iptables -N WG_INPUT_GUARD 2>/dev/null || true; iptables -F WG_INPUT_GUARD; iptables -A WG_INPUT_GUARD -i wg0 -p tcp --dport 51821 -j DROP; iptables -A WG_INPUT_GUARD -s 10.99.1.0/24 -p tcp --dport 51821 -j DROP; iptables -C INPUT -j WG_INPUT_GUARD 2>/dev/null || iptables -I INPUT 1 -j WG_INPUT_GUARD; iptables -N WG_ACL_FAILCLOSED 2>/dev/null || true; iptables -F WG_ACL_FAILCLOSED; iptables -A WG_ACL_FAILCLOSED -i wg0 -j DROP; iptables -A WG_ACL_FAILCLOSED -o wg0 -j DROP; iptables -N WG_ACL 2>/dev/null || true; iptables -F WG_ACL; iptables -A WG_ACL -i wg0 -j DROP; iptables -A WG_ACL -o wg0 -j DROP; iptables -C FORWARD -j WG_ACL_FAILCLOSED 2>/dev/null || iptables -I FORWARD 1 -j WG_ACL_FAILCLOSED; iptables -C FORWARD -j WG_ACL 2>/dev/null || iptables -I FORWARD 1 -j WG_ACL
+      - WG_POST_DOWN=iptables -D FORWARD -j WG_ACL 2>/dev/null || true; iptables -D FORWARD -j WG_ACL_FAILCLOSED 2>/dev/null || true; iptables -F WG_ACL 2>/dev/null || true; iptables -X WG_ACL 2>/dev/null || true; iptables -F WG_ACL_A 2>/dev/null || true; iptables -X WG_ACL_A 2>/dev/null || true; iptables -F WG_ACL_B 2>/dev/null || true; iptables -X WG_ACL_B 2>/dev/null || true; iptables -F WG_ACL_FAILCLOSED 2>/dev/null || true; iptables -X WG_ACL_FAILCLOSED 2>/dev/null || true; iptables -D INPUT -j WG_INPUT_GUARD 2>/dev/null || true; iptables -F WG_INPUT_GUARD 2>/dev/null || true; iptables -X WG_INPUT_GUARD 2>/dev/null || true
     ports:
       - "1194:51820/udp"
     cap_add:
@@ -203,7 +244,38 @@ services:
     networks:
       lab_net:
         ipv4_address: 10.99.1.250
-      mgmt_net: {}
+      mgmt_net:
+        ipv4_address: 10.98.0.250
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:51821/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    logging: *default-logging
+
+  # Narrowly privileged VPN gateway policy controller (enforces per-peer scenario ACLs inside wg-easy netns)
+  vpn-policy-sync:
+    image: python:3.11-alpine
+    restart: unless-stopped
+    network_mode: "service:wg-easy"
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - PORTAL_INTERNAL_URL=http://10.99.1.5:8000
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set in .env}
+      - VPN_POLICY_POLL_SECONDS=10
+      - VPN_POLICY_LKG_TTL_SECONDS=${VPN_POLICY_LKG_TTL_SECONDS:-300}
+    volumes:
+      - ./scripts/vpn_policy_sync.py:/app/vpn_policy_sync.py:ro
+    command: ["/bin/sh", "-c", "apk add --no-cache iptables iptables-legacy >/dev/null 2>&1 && python3 /app/vpn_policy_sync.py"]
+    healthcheck:
+      test: ["CMD-SHELL", "iptables-legacy -L WG_ACL -n >/dev/null 2>&1 && iptables-legacy -L WG_INPUT_GUARD -n >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      - wg-easy
+      - portal
     logging: *default-logging
 
   # =========================================================================
@@ -218,13 +290,23 @@ services:
     tty: true
     cap_add:
       - NET_ADMIN
-    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-1 fluent-bit 5140 && tail -f /dev/null"]
+    environment:
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set in .env}
+    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-1 10.97.3.2 5140 && tail -f /dev/null"]
     volumes:
       - ./targets/scripts/setup_target.sh:/usr/local/bin/setup_target.sh:ro
       - ./targets/scripts/emergency_firewall_reset.sh:/usr/local/bin/emergency_firewall_reset.sh:ro
+      - ./targets/flags/scenario-1.env:/root/.arena_flags.env:ro
     networks:
       lab_net:
         ipv4_address: 10.99.1.11
+      telemetry_net:
+        ipv4_address: 10.97.3.11
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/admin-panel/ >/dev/null 2>&1 && test -f /var/run/arena_agent.pid || exit 1"]
+      interval: 20s
+      timeout: 4s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -240,13 +322,23 @@ services:
     tty: true
     cap_add:
       - NET_ADMIN
-    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-2 fluent-bit 5140 && tail -f /dev/null"]
+    environment:
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set in .env}
+    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-2 10.97.3.2 5140 && tail -f /dev/null"]
     volumes:
       - ./targets/scripts/setup_target.sh:/usr/local/bin/setup_target.sh:ro
       - ./targets/scripts/emergency_firewall_reset.sh:/usr/local/bin/emergency_firewall_reset.sh:ro
+      - ./targets/flags/scenario-2.env:/root/.arena_flags.env:ro
     networks:
       lab_net:
         ipv4_address: 10.99.1.21
+      telemetry_net:
+        ipv4_address: 10.97.3.21
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/admin-panel/ >/dev/null 2>&1 && test -f /var/run/arena_agent.pid || exit 1"]
+      interval: 20s
+      timeout: 4s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -262,13 +354,23 @@ services:
     tty: true
     cap_add:
       - NET_ADMIN
-    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-3 fluent-bit 5140 && tail -f /dev/null"]
+    environment:
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN must be set in .env}
+    command: ["/bin/bash", "-c", "/bin/services.sh && /usr/local/bin/setup_target.sh scenario-3 10.97.3.2 5140 && tail -f /dev/null"]
     volumes:
       - ./targets/scripts/setup_target.sh:/usr/local/bin/setup_target.sh:ro
       - ./targets/scripts/emergency_firewall_reset.sh:/usr/local/bin/emergency_firewall_reset.sh:ro
+      - ./targets/flags/scenario-3.env:/root/.arena_flags.env:ro
     networks:
       lab_net:
         ipv4_address: 10.99.1.31
+      telemetry_net:
+        ipv4_address: 10.97.3.31
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/admin-panel/ >/dev/null 2>&1 && test -f /var/run/arena_agent.pid || exit 1"]
+      interval: 20s
+      timeout: 4s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -297,3 +399,21 @@ networks:
         - subnet: 10.99.1.0/24
     driver_opts:
       com.docker.network.driver.mtu: ${DOCKER_NETWORK_MTU:-1400}
+  term_red_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.97.1.0/24
+  term_blue_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.97.2.0/24
+  telemetry_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.97.3.0/24
