@@ -1,3 +1,21 @@
-
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+.flags/
 targets/flags/
 scripts/.match_flags_latest.txt
+
+# Runtime Databases & Backups
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.bak
+*.tmp
+
+# Python & OS Junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
