@@ -11,6 +11,11 @@
 > **Flagship Exercise — Operation: ENTERPRISE BREACH (NileCore Financial):**  
 > Simulates a Series-B pre-audit security operations engagement where **Red Teams** execute a realistic 4-stage attack chain (`FTP ➔ SMB Share ➔ Web Admin Portal ➔ Privilege Escalation`), **Blue Teams** detect attacks live in a scenario-scoped **Grafana/Loki SIEM** and apply **Zero-Business-Harm** surgical remediations, and **Purple Team** unified leaderboards score technical execution + instructor assessments.
 
+### Joint Purple Team Security Operations Report (Attack + Defense + Retest)
+Full end-to-end Red Team × Blue Team operational report covering all 4 services (FTP, SMB Share, HTTP Admin Panel, and Critical SMB Root Containment `CVE-2007-2447`) with **38 live evidence screenshots**, root-cause analysis, and zero-downtime remediation verification:
+- **View Online (Markdown + 38 Evidence Screenshots):** [reports/NileCore_PurpleTeam_SecOps_Report.md](reports/NileCore_PurpleTeam_SecOps_Report.md)
+- **Download Executive Report (Word `.docx`):** [reports/NileCore_PurpleTeam_SecOps_Report.docx](reports/NileCore_PurpleTeam_SecOps_Report.docx)
+
 ---
 
 ## System Architecture & Network Segmentation
